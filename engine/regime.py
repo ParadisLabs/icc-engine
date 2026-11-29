@@ -15,7 +15,10 @@ regime tag. Never raises: on any failure returns a neutral "unknown" regime
 so the engine keeps scanning.
 """
 
-import data_layer
+try:
+    from . import data_layer
+except ImportError:
+    import data_layer
 
 
 def get_vix():
