@@ -39,6 +39,10 @@ jobs:
         with:
           python-version: "3.11"
 
+      # Fail fast on every enabled scan; tests run before any market-data access.
+      - name: Unit + integration tests
+        run: python -m unittest discover -s tests -v
+
       - name: Main engine scan
         run: |
           set -o pipefail
