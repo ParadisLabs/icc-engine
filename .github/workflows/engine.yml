@@ -13,6 +13,9 @@ permissions:
 
 jobs:
   scan:
+    # Hard safety gate: cron, manual and OpsHub dispatch all remain inert until
+    # the organization variable ICC_SCAN_ENABLED is explicitly set to "true".
+    if: vars.ICC_SCAN_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
