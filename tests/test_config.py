@@ -15,9 +15,8 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 ENGINE_DIR = os.path.join(REPO, "engine")
-sys.path.insert(0, ENGINE_DIR)
 
-import config  # noqa: E402
+from engine import config
 
 CONFIG_PATH = os.path.join(ENGINE_DIR, "config.py")
 WORKFLOW_PATH = os.path.join(REPO, ".github", "workflows", "engine.yml")
