@@ -10,11 +10,15 @@ All execution is manual: the engine scans, decides, tracks, advises.
 import os, json, time, math, sqlite3
 import urllib.request
 from datetime import datetime, timezone
-import config
-import data_layer
-import indicators
-import regime
-import risk
+# Support both package imports (tests) and direct script execution (Actions).
+try:
+    from . import config, data_layer, indicators, regime, risk
+except ImportError:
+    import config
+    import data_layer
+    import indicators
+    import regime
+    import risk
 
 # Structured signal ledger (Phase 5D/E). One row per setup, updated in place as
 # it moves pending → opened → closed/dismissed/rejected, so the full decision
