@@ -38,7 +38,10 @@ created_at + bar_ts and get every check.
 import os
 import time
 
-import config
+try:
+    from . import config
+except ImportError:
+    import config
 
 
 # ---------------------------------------------------------------- config glue
