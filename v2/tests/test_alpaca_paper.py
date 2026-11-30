@@ -48,7 +48,7 @@ class AlpacaPaperTests(unittest.TestCase):
             if path == "/v2/assets/BTC%2FUSD":
                 return FakeResponse({"symbol": "BTC/USD", "class": "crypto", "tradable": True})
             if path == "/v2/positions":
-                return FakeResponse([{"symbol": "AAPL", "qty": "5"}])
+                return FakeResponse([{"symbol": "AAPL", "qty": "5"}, {"symbol": "BTCUSD", "qty": "0.01"}])
             if path == "/v2/orders" and request.get_method() == "POST":
                 return FakeResponse({"id": "paper-order-123", "status": "accepted"})
             return FakeResponse([])
@@ -139,6 +139,16 @@ class AlpacaPaperTests(unittest.TestCase):
         asset_call = next(c for c in self.calls if "/v2/assets/" in c["url"])
         self.assertIn("BTC%2FUSD", asset_call["url"])
         self.assertEqual(self.calls[-1]["body"]["time_in_force"], "gtc")
+
+    def test_crypto_sell_matches_broker_position_symbol_without_slash(self):
+        with patch.dict(os.environ, {"ICC_ALPACA_PAPER_EXECUTION_ENABLED": "true"}):
+            result = self.adapter.submit_limit_order(
+                symbol="BTC/USD", qty="0.005", side="sell", limit_price="50000",
+                asset_type="crypto", max_notional_usd="250",
+                client_order_id="icc-paper-btc-sell-001", human_approved=True,
+                time_in_force="gtc",
+            )
+        self.assertEqual(result["id"], "paper-order-123")
 
     def test_invalid_order_inputs_are_rejected_before_submission(self):
         with patch.dict(os.environ, {"ICC_ALPACA_PAPER_EXECUTION_ENABLED": "true"}):
