@@ -164,3 +164,10 @@ Orders require a caller-supplied maximum notional cap and idempotent client orde
 This is a broker paper-execution adapter, not an XAUUSD feed or an assertion that Alpaca lists every ICC instrument. Keep the existing OANDA practice FX adapter for FX candles and Binance for crypto exchange market data. Alpaca paper fills are simulated and must not be treated as evidence of live execution quality.
 
 The paper credentials and execution flag are intentionally not configured by this change. The adapter's unit tests use mocked HTTP responses and do not submit any external orders.
+
+
+#### Read-only Alpaca paper preflight
+
+After the operator adds the separately generated paper credentials as repository Actions secrets named `ALPACA_PAPER_API_KEY_ID` and `ALPACA_PAPER_API_SECRET_KEY`, run the manual GitHub Actions workflow **Alpaca paper account preflight**. It checks account status against the hard-coded paper host and reports only non-sensitive account state. It does not submit or cancel orders and does not enable the paper-execution feature flag.
+
+Do not paste broker credentials into chat, commit them, or reuse live credentials as a fallback.
