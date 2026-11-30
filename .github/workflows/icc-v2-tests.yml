@@ -12,6 +12,8 @@ on:
     paths:
       - 'v2/**'
       - '.github/workflows/icc-v2-tests.yml'
+      - '.github/workflows/alpaca-paper-order.yml'
+      - '.github/workflows/alpaca-paper-preflight.yml'
 
 jobs:
   test:
