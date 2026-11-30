@@ -5,6 +5,8 @@ on:
     paths:
       - 'v2/**'
       - '.github/workflows/icc-v2-tests.yml'
+      - '.github/workflows/alpaca-paper-order.yml'
+      - '.github/workflows/alpaca-paper-preflight.yml'
   push:
     branches: [main, v2-foundation, 'feat/**']
     paths:
@@ -19,5 +21,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Lint GitHub Actions workflows
+        uses: rhysd/actionlint@v1.7.12
       - name: Run ICC V2 unit tests
         run: PYTHONPATH=v2 python -m unittest discover -s v2/tests -v
