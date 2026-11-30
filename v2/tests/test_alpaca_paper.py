@@ -62,6 +62,8 @@ class AlpacaPaperTests(unittest.TestCase):
         self.assertEqual(self.adapter.base_url, PAPER_TRADING_URL)
         with self.assertRaises(ValueError):
             AlpacaPaper("key", "secret", base_url="https://api.alpaca.markets")
+        with self.assertRaises(AttributeError):
+            self.adapter.base_url = "https://api.alpaca.markets"
 
     def test_from_env_uses_only_separately_named_paper_credentials(self):
         with patch.dict(os.environ, {
