@@ -1,0 +1,92 @@
+name: Alpaca paper order (manual approval)
+
+on:
+  workflow_dispatch:
+    inputs:
+      symbol:
+        description: "Tradable Alpaca paper asset symbol (e.g. AAPL or BTC/USD)"
+        required: true
+        type: string
+      qty:
+        description: "Quantity"
+        required: true
+        type: string
+      side:
+        description: "Order side"
+        required: true
+        type: choice
+        options: [buy, sell]
+      limit_price:
+        description: "Limit price in USD"
+        required: true
+        type: string
+      asset_type:
+        description: "Asset class"
+        required: true
+        type: choice
+        options: [equity, crypto]
+      max_notional_usd:
+        description: "Hard maximum quantity × limit price in USD"
+        required: true
+        type: string
+      client_order_id:
+        description: "Unique idempotency key (max 128 characters)"
+        required: true
+        type: string
+      time_in_force:
+        description: "Equity: day/gtc; crypto: gtc/ioc"
+        required: true
+        type: choice
+        options: [day, gtc, ioc]
+        default: day
+      human_approved:
+        description: "Explicitly approve this single paper order"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: alpaca-paper-order
+  cancel-in-progress: false
+
+jobs:
+  submit-paper-order:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      ALPACA_PAPER_API_KEY_ID: ${{ secrets.ALPACA_PAPER_API_KEY_ID }}
+      ALPACA_PAPER_API_SECRET_KEY: ${{ secrets.ALPACA_PAPER_API_SECRET_KEY }}
+      ICC_ALPACA_PAPER_EXECUTION_ENABLED: ${{ vars.ICC_ALPACA_PAPER_EXECUTION_ENABLED }}
+      HUMAN_APPROVED: ${{ inputs.human_approved }}
+      ORDER_SYMBOL: ${{ inputs.symbol }}
+      ORDER_QTY: ${{ inputs.qty }}
+      ORDER_SIDE: ${{ inputs.side }}
+      ORDER_LIMIT_PRICE: ${{ inputs.limit_price }}
+      ORDER_ASSET_TYPE: ${{ inputs.asset_type }}
+      ORDER_MAX_NOTIONAL_USD: ${{ inputs.max_notional_usd }}
+      ORDER_CLIENT_ID: ${{ inputs.client_order_id }}
+      ORDER_TIME_IN_FORCE: ${{ inputs.time_in_force }}
+    steps:
+      - name: Require explicit operator approval and paper-only credentials
+        run: |
+          if [ "$HUMAN_APPROVED" != "true" ]; then
+            echo "::error::This single paper order was not explicitly approved."
+            exit 1
+          fi
+          if [ "$ICC_ALPACA_PAPER_EXECUTION_ENABLED" != "true" ]; then
+            echo "::error::Set ICC_ALPACA_PAPER_EXECUTION_ENABLED=true only when paper execution is intentionally enabled."
+            exit 1
+          fi
+          if [ -z "$ALPACA_PAPER_API_KEY_ID" ] || [ -z "$ALPACA_PAPER_API_SECRET_KEY" ]; then
+            echo "::error::Add the separate ALPACA_PAPER_API_KEY_ID and ALPACA_PAPER_API_SECRET_KEY repository secrets."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Submit the approved paper limit order
+        run: PYTHONPATH=v2 python v2/scripts/alpaca_paper_order.py
