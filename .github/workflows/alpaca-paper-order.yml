@@ -38,7 +38,7 @@ on:
         required: true
         type: choice
         options: [day, gtc, ioc]
-        default: day
+        default: gtc
       human_approved:
         description: "Explicitly approve this single paper order"
         required: true
