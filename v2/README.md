@@ -171,3 +171,10 @@ The paper credentials and execution flag are intentionally not configured by thi
 After the operator adds the separately generated paper credentials as repository Actions secrets named `ALPACA_PAPER_API_KEY_ID` and `ALPACA_PAPER_API_SECRET_KEY`, run the manual GitHub Actions workflow **Alpaca paper account preflight**. It checks account status against the hard-coded paper host and reports only non-sensitive account state. It does not submit or cancel orders and does not enable the paper-execution feature flag.
 
 Do not paste broker credentials into chat, commit them, or reuse live credentials as a fallback.
+
+
+#### Manually approved paper-order workflow
+
+The manual **Alpaca paper order (manual approval)** workflow accepts one proposed equity or crypto limit order. It serializes submissions, checks the separate paper credentials and the `ICC_ALPACA_PAPER_EXECUTION_ENABLED` repository variable, and requires the `human_approved` input to be true for that single run. The adapter additionally verifies asset tradability, asset class, existing long quantity for sells and the caller's notional cap.
+
+Use `gtc` as the default time-in-force for both supported asset classes; equities may also use `day`, while crypto may use `ioc`. This workflow is manual only and is not called by the strategy scanner or OpsHub scheduler. Keep the execution variable unset until the paper account preflight succeeds and the operator intentionally wants to test a specific paper order.
