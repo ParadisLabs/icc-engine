@@ -171,6 +171,15 @@ class AlpacaPaperTests(unittest.TestCase):
         self.assertEqual(self.adapter.positions()[0]["symbol"], "AAPL")
         self.assertEqual(self.adapter.orders(), [])
 
+    def test_cancel_requires_explicit_approval_and_uses_paper_host(self):
+        with patch.dict(os.environ, {"ICC_ALPACA_PAPER_EXECUTION_ENABLED": "true"}):
+            with self.assertRaises(AlpacaPaperExecutionDisabled):
+                self.adapter.cancel_order("paper-order-123", human_approved=False)
+            self.assertTrue(self.adapter.cancel_order("paper-order-123", human_approved=True))
+        call = self.calls[-1]
+        self.assertEqual(call["method"], "DELETE")
+        self.assertEqual(call["url"], PAPER_TRADING_URL + "/v2/orders/paper-order-123")
+
     def test_authentication_errors_do_not_expose_paper_secret(self):
         def unauthorized(*_args, **_kwargs):
             raise HTTPError(PAPER_TRADING_URL, 401, "unauthorized", {}, None)
