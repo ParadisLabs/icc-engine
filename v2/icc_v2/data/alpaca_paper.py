@@ -218,8 +218,10 @@ class AlpacaPaper:
             raise AlpacaPaperError("Asset is not tradable in the requested paper asset class")
 
         if side == "sell":
+            normalized_position_symbol = normalized.replace("/", "")
             position = next(
-                (p for p in self.positions() if str(p.get("symbol", "")).upper() == normalized),
+                (p for p in self.positions()
+                 if str(p.get("symbol", "")).upper().replace("/", "") == normalized_position_symbol),
                 None,
             )
             held = _positive_decimal(position.get("qty"), "position qty") if position else Decimal("0")
