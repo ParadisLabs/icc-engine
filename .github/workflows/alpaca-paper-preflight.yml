@@ -1,0 +1,28 @@
+name: Alpaca paper account preflight
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      ALPACA_PAPER_API_KEY_ID: ${{ secrets.ALPACA_PAPER_API_KEY_ID }}
+      ALPACA_PAPER_API_SECRET_KEY: ${{ secrets.ALPACA_PAPER_API_SECRET_KEY }}
+    steps:
+      - name: Require separately stored paper credentials
+        run: |
+          if [ -z "$ALPACA_PAPER_API_KEY_ID" ] || [ -z "$ALPACA_PAPER_API_SECRET_KEY" ]; then
+            echo "::error::Add ALPACA_PAPER_API_KEY_ID and ALPACA_PAPER_API_SECRET_KEY as repository Actions secrets. Never paste them into chat or commit them."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify the paper account (read-only; no orders)
+        run: PYTHONPATH=v2 python v2/scripts/alpaca_paper_preflight.py
