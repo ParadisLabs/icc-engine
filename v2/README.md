@@ -149,3 +149,18 @@ The liquidity shortlist now has separate Binance Spot and USD-M perpetual scanne
 A portfolio-level research simulator now admits candidate paths chronologically and enforces configurable per-trade risk, aggregate open-risk, maximum concurrent positions, UTC-day realized-loss and peak-to-equity drawdown limits. It applies the existing conservative per-trade OHLC simulator and reports realized equity and rejection reasons.
 
 This remains a simplified portfolio model. It does not yet model instrument-specific margin, funding, liquidation, partial fills, spread/market impact, cross-asset correlation, or intrabar mark-to-market portfolio risk. Do not use its results as a live risk engine.
+
+
+### Alpaca paper execution adapter
+
+A paper-only Alpaca Trading API adapter is available in `icc_v2.data.alpaca_paper`. It is restricted to `https://paper-api.alpaca.markets` and uses separately named `ALPACA_PAPER_API_KEY_ID` / `ALPACA_PAPER_API_SECRET_KEY` credentials. It never falls back to live credentials or the live Trading API host.
+
+The adapter currently supports account, positions and order reads, plus explicitly approved limit orders and individual order cancellation in the paper account. New orders require both:
+- `ICC_ALPACA_PAPER_EXECUTION_ENABLED=true` in the runtime environment; and
+- `human_approved=True` on the individual order call.
+
+Orders require a caller-supplied maximum notional cap and idempotent client order ID. The adapter rejects non-tradable assets, asset-class mismatches, unsupported time-in-force values, and sells that exceed an existing long position. Market orders, options, short selling, bracket orders, live endpoints and automatic strategy execution are not supported.
+
+This is a broker paper-execution adapter, not an XAUUSD feed or an assertion that Alpaca lists every ICC instrument. Keep the existing OANDA practice FX adapter for FX candles and Binance for crypto exchange market data. Alpaca paper fills are simulated and must not be treated as evidence of live execution quality.
+
+The paper credentials and execution flag are intentionally not configured by this change. The adapter's unit tests use mocked HTTP responses and do not submit any external orders.
