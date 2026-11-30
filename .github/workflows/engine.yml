@@ -26,8 +26,9 @@ jobs:
         run: python -m py_compile engine/scan_health.py engine/engine.py engine/pressure.py engine/hub_sync.py tests/test_scan_health.py && python -m unittest discover -s tests -v
 
   scan:
-    # Safety hold: scans remain disabled until explicit operator enablement.
-    if: github.event_name != 'pull_request' && vars.ICC_SCAN_ENABLED == 'true'
+    # Scheduled scans stay paused. Only an explicit manual run or an OpsHub
+    # operator dispatch may start this alert/research workflow.
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'repository_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
