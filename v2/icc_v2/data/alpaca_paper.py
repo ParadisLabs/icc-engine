@@ -70,9 +70,13 @@ class AlpacaPaper:
             raise ValueError("Only the Alpaca paper Trading API endpoint is allowed")
         self._api_key_id = api_key_id.strip()
         self._api_secret_key = api_secret_key.strip()
-        self.base_url = PAPER_TRADING_URL
         self.timeout = timeout
         self.urlopen_fn = urlopen_fn
+
+    @property
+    def base_url(self) -> str:
+        """Read-only paper endpoint; requests never consult a mutable URL setting."""
+        return PAPER_TRADING_URL
 
     @classmethod
     def from_env(cls, **kwargs: Any) -> "AlpacaPaper":
@@ -94,7 +98,7 @@ class AlpacaPaper:
         if data is not None:
             headers["Content-Type"] = "application/json"
         request = Request(
-            self.base_url + path,
+            PAPER_TRADING_URL + path,
             data=data,
             headers=headers,
             method=method.upper(),
