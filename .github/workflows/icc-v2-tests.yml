@@ -13,6 +13,8 @@ on:
     branches: [main, v2-foundation, 'feat/**']
     paths:
       - 'v2/**'
+      - '.mcp.json'
+      - '.claude/agents/**'
       - '.github/workflows/icc-v2-tests.yml'
       - '.github/workflows/alpaca-paper-order.yml'
       - '.github/workflows/alpaca-paper-preflight.yml'
