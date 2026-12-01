@@ -754,7 +754,8 @@ def start_focus_trade(state, p, tier=None, con=None):
         record_signal(con, p, "rejected", "concurrent slots full (2/2)")
         return False
     fl.append(t)
-    state["day_opens"] = int(state.get("day_opens", 0)) + 1
+    if p.get("source") != "manual":
+        state["day_opens"] = int(state.get("day_opens", 0)) + 1
     record_signal(con, p, "opened", f"tier={t['tier']} tf={t['tf']}")
     name = config.SYMBOLS[t["symbol"]]["name"]
     d = "BUY" if t["direction"] == 1 else "SELL"
