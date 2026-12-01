@@ -245,7 +245,7 @@ class AlpacaPaper:
             available = max(Decimal("0"), held - reserved)
             if quantity > available:
                 raise AlpacaPaperError(
-                    "Paper sell quantity exceeds the unreserved existing long position"
+                    "Paper sell quantity exceeds the existing long position; unreserved existing long quantity is insufficient"
                 )
 
         payload = {
