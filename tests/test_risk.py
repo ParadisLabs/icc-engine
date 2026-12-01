@@ -294,14 +294,6 @@ class TestManualEntries(unittest.TestCase):
         self.assertFalse(ok)
         self.assertTrue(any("risk state invalid" in reason for reason in reasons))
 
-    def test_non_finite_feed_values_are_dropped(self):
-        series = self.bars()
-        series[-1] = (series[-1][0], float("nan"), 101.0, 99.0, 100.5)
-        clean, fatal, dropped = risk.validate_bars(series, "15m", now=NOW, lim=limits())
-        self.assertEqual(len(clean), 39)
-        self.assertFalse(fatal)
-        self.assertEqual(dropped, ["non-finite value"])
-
     def test_invalid_limit_overrides_fall_back_to_safe_defaults(self):
         os.environ["RISK_MAX_CONCURRENT"] = "nan"
         os.environ["RISK_MAX_OPENS_DAY"] = "-1"
@@ -328,6 +320,14 @@ class TestFeedValidation(unittest.TestCase):
         self.assertEqual(fatal, [])
         self.assertEqual(dropped, [])
         self.assertEqual(len(clean), 40)
+
+    def test_non_finite_feed_values_are_dropped(self):
+        series = self.bars()
+        series[-1] = (series[-1][0], float("nan"), 101.0, 99.0, 100.5)
+        clean, fatal, dropped = risk.validate_bars(series, "15m", now=NOW, lim=limits())
+        self.assertEqual(len(clean), 39)
+        self.assertFalse(fatal)
+        self.assertEqual(dropped, ["non-finite value"])
 
     def test_malformed_row_is_dropped_not_fatal(self):
         series = self.bars() + [("nope", 1, 2, 3, 4)]
