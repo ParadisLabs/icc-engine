@@ -913,16 +913,34 @@ def handle_command(con, state, txt):
 
 def process_updates(con, state):
     ups = tg_get_updates(state.get("tg_offset", 0) + 1)
+    expected_chat = str(os.environ.get("TELEGRAM_CHAT_ID", "")).strip()
+    allowed_user = str(os.environ.get("TELEGRAM_ALLOWED_USER_ID", "")).strip()
     for u in ups:
         state["tg_offset"] = max(state.get("tg_offset", 0), u.get("update_id", 0))
-        if "callback_query" in u:
-            cq = u["callback_query"]
+        cq = u.get("callback_query") if isinstance(u, dict) else None
+        message = (cq.get("message") if isinstance(cq, dict) else None) or u.get("message", {})
+        message = message if isinstance(message, dict) else {}
+        chat = message.get("chat") or {}
+        sender = (cq.get("from") if isinstance(cq, dict) else None) or message.get("from") or {}
+        chat_id = str(chat.get("id", "")).strip()
+        user_id = str(sender.get("id", "")).strip()
+
+        # Fail closed: a configured destination chat is also the inbound
+        # allowlist. Private chats are owner-only by construction; groups can
+        # additionally set TELEGRAM_ALLOWED_USER_ID to restrict button/command
+        # use to one operator.
+        if not expected_chat or chat_id != expected_chat:
+            continue
+        if allowed_user and user_id != allowed_user:
+            continue
+
+        if isinstance(cq, dict):
             try:
                 tg("answerCallbackQuery", {"callback_query_id": cq["id"]})
             except Exception:
                 pass
             handle_ack(con, state, cq.get("data", ""))
-        elif "message" in u:
+        elif isinstance(u.get("message"), dict):
             handle_command(con, state, (u["message"].get("text") or "").strip())
 
 # ---------------- replay learning (path-aware) ----------------
