@@ -1,9 +1,9 @@
-"""Configured OANDA FX universe and event-currency relevance helpers.
+"""Configured OANDA FX and spot-metal research universe.
 
 OANDA instrument availability is account/region dependent. This module does not
-call account endpoints or assume every listed pair is enabled: callers may pass
-an explicit supported-instrument allowlist from their own configuration. The
-default list is a research shortlist, not a guarantee of broker availability.
+call account endpoints or assume every listed instrument is enabled: callers
+may pass an explicit supported-instrument allowlist. XAU_USD is a spot-metal
+quote proxy, not COMEX futures order flow or exchange-traded volume.
 """
 from __future__ import annotations
 
@@ -11,10 +11,11 @@ from dataclasses import dataclass
 from typing import Iterable
 
 
-# Common OANDA FX spot instruments. Confirm availability in the user's practice
-# environment before enabling a symbol; unsupported instruments fail per-symbol.
+# XAU_USD is first so USD-event scans retain the user's gold research focus
+# within the bounded default scan count. It is a spot-metal quote, not order flow.
+# Confirm account/region availability in the OANDA practice environment.
 DEFAULT_FX_INSTRUMENTS = (
-    "EUR_USD", "GBP_USD", "USD_JPY", "USD_CHF", "USD_CAD", "AUD_USD", "NZD_USD",
+    "XAU_USD", "EUR_USD", "GBP_USD", "USD_JPY", "USD_CHF", "USD_CAD", "AUD_USD", "NZD_USD",
     "EUR_GBP", "EUR_JPY", "EUR_CHF", "EUR_CAD", "EUR_AUD", "EUR_NZD",
     "GBP_JPY", "GBP_CHF", "GBP_CAD", "GBP_AUD", "GBP_NZD",
     "AUD_JPY", "AUD_CHF", "AUD_CAD", "AUD_NZD",
@@ -27,6 +28,7 @@ class FxInstrument:
     instrument: str
     base_currency: str
     quote_currency: str
+    instrument_type: str = "fx_spot"
 
 
 def normalize_instrument(value: str) -> str:
@@ -42,14 +44,15 @@ def normalize_instrument(value: str) -> str:
 def parse_instrument(value: str) -> FxInstrument:
     normalized = normalize_instrument(value)
     base, quote = normalized.split("_")
-    return FxInstrument(normalized, base, quote)
+    instrument_type = "spot_metal_quote" if base in {"XAU", "XAG", "XPT", "XPD"} else "fx_spot"
+    return FxInstrument(normalized, base, quote, instrument_type)
 
 
 def event_relevant_instruments(
     currency: str,
     instruments: Iterable[str] = DEFAULT_FX_INSTRUMENTS,
 ) -> tuple[str, ...]:
-    """Return configured FX pairs containing the event currency, without bias.
+    """Return configured FX/metal instruments containing the event currency.
 
     Currency relevance selects what to inspect; it does not imply a buy/sell
     direction. Pair orientation is retained exactly as supplied.
