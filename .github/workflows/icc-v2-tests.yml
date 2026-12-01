@@ -5,11 +5,15 @@ on:
     paths:
       - 'v2/**'
       - '.github/workflows/icc-v2-tests.yml'
+      - '.mcp.json'
+      - '.claude/agents/**'
   push:
-    branches: [main, v2-foundation]
+    branches: [main, v2-foundation, 'feat/**', 'icc/**']
     paths:
       - 'v2/**'
       - '.github/workflows/icc-v2-tests.yml'
+      - '.mcp.json'
+      - '.claude/agents/**'
 
 jobs:
   test:
@@ -19,5 +23,32 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Validate Firecrawl MCP configuration
+        run: python -m json.tool .mcp.json > /dev/null
+      - name: Validate read-only ICC agent profiles
+        run: |
+          python - <<'PY'
+          import re
+          from pathlib import Path
+
+          agents = sorted(Path(".claude/agents").glob("*.md"))
+          if len(agents) < 3:
+              raise SystemExit(f"Expected at least 3 ICC agent profiles, found {len(agents)}")
+          for path in agents:
+              text = path.read_text(encoding="utf-8")
+              if not text.startswith("---\n"):
+                  raise SystemExit(f"{path}: missing YAML frontmatter")
+              parts = text.split("---", 2)
+              if len(parts) != 3:
+                  raise SystemExit(f"{path}: malformed frontmatter")
+              header = parts[1]
+              for key in ("name", "description", "tools"):
+                  if not re.search(rf"(?m)^{key}:\s*.+$", header):
+                      raise SystemExit(f"{path}: missing {key}")
+              tools = re.search(r"(?m)^tools:\s*(.+)$", header).group(1)
+              if any(tool in tools for tool in ("Bash", "Write", "Edit")):
+                  raise SystemExit(f"{path}: ICC agents must remain read-only")
+          print(f"Validated {len(agents)} read-only ICC agents")
+          PY
       - name: Run ICC V2 unit tests
         run: PYTHONPATH=v2 python -m unittest discover -s v2/tests -v
