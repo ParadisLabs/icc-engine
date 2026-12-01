@@ -11,6 +11,12 @@ import engine  # noqa: E402
 
 
 class TelegramAuthorizationTests(unittest.TestCase):
+    def test_polling_is_disabled_by_default_when_opshub_owns_webhook(self):
+        with patch.dict(os.environ, {"TELEGRAM_BOT_TOKEN": "test-token"}, clear=True), \
+             patch.object(engine, "http_json") as request:
+            self.assertEqual(engine.tg_get_updates(0), [])
+        request.assert_not_called()
+
     def test_only_configured_chat_can_send_commands_or_callbacks(self):
         updates = [
             {"update_id": 1, "message": {"chat": {"id": 999}, "from": {"id": 999}, "text": "/kill"}},
