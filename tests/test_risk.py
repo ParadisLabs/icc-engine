@@ -250,6 +250,52 @@ class TestManualEntries(unittest.TestCase):
         self.assertTrue(any("max concurrent" in r for r in reasons))
 
 
+    def test_non_finite_prices_are_rejected(self):
+        for value in (float("nan"), float("inf"), float("-inf")):
+            ok, reasons = run(pending(entry=value))
+            self.assertFalse(ok)
+            self.assertTrue(any("entry" in reason for reason in reasons))
+
+    def test_non_finite_target_is_rejected(self):
+        for value in (float("nan"), float("inf")):
+            ok, reasons = run(pending(tp=value))
+            self.assertFalse(ok)
+            self.assertTrue(any("target" in reason for reason in reasons))
+
+    def test_future_card_and_bar_timestamps_are_rejected(self):
+        ok, reasons = run(pending(created_at=NOW + 600))
+        self.assertFalse(ok)
+        self.assertTrue(any("future" in reason for reason in reasons))
+        ok, reasons = run(pending(bar_ts=NOW + 600))
+        self.assertFalse(ok)
+        self.assertTrue(any("future" in reason for reason in reasons))
+
+    def test_invalid_daily_pnl_state_fails_closed(self):
+        ok, reasons = run(pending(), state(daily_r=float("nan")))
+        self.assertFalse(ok)
+        self.assertTrue(any("risk state invalid" in reason for reason in reasons))
+
+    def test_non_finite_feed_values_are_dropped(self):
+        series = self.bars()
+        series[-1] = (series[-1][0], float("nan"), 101.0, 99.0, 100.5)
+        clean, fatal, dropped = risk.validate_bars(series, "15m", now=NOW, lim=limits())
+        self.assertEqual(len(clean), 39)
+        self.assertFalse(fatal)
+        self.assertEqual(dropped, ["non-finite value"])
+
+    def test_invalid_limit_overrides_fall_back_to_safe_defaults(self):
+        os.environ["RISK_MAX_CONCURRENT"] = "nan"
+        os.environ["RISK_MAX_OPENS_DAY"] = "-1"
+        os.environ["RISK_DAILY_LOSS_R"] = "nan"
+        try:
+            effective = risk.limits()
+        finally:
+            for key in ("RISK_MAX_CONCURRENT", "RISK_MAX_OPENS_DAY", "RISK_DAILY_LOSS_R"):
+                os.environ.pop(key, None)
+        self.assertEqual(effective["max_concurrent"], 2)
+        self.assertEqual(effective["max_opens_day"], 6)
+        self.assertEqual(effective["daily_loss_r"], config.DAILY_LOSS_R)
+
 class TestFeedValidation(unittest.TestCase):
     def bars(self, n=40, step=900, start=None, last=None):
         start = NOW - step * n if start is None else start
