@@ -79,6 +79,12 @@ class CTraderAdapterTests(unittest.TestCase):
         with self.assertRaises(CTraderConfigurationError):
             CTraderDemoAdapter.authorization_url("abc", "https://example.invalid", scope="admin")
 
+    def test_trading_scope_is_rejected_until_separately_reviewed(self):
+        with self.assertRaisesRegex(CTraderConfigurationError, "read-only"):
+            CTraderDemoAdapter.authorization_url(
+                "abc", "https://example.invalid", scope="trading"
+            )
+
     def test_order_submission_is_fail_closed(self):
         with self.assertRaises(CTraderExecutionDisabled):
             CTraderDemoAdapter(config()).submit_order({"side": "BUY"})
