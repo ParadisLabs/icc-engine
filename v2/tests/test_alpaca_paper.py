@@ -30,6 +30,7 @@ class FakeResponse:
 class AlpacaPaperTests(unittest.TestCase):
     def setUp(self):
         self.calls = []
+        self.open_orders = []
 
         def opener(request, timeout):
             body = request.data.decode() if request.data else None
@@ -149,7 +150,7 @@ class AlpacaPaperTests(unittest.TestCase):
                 human_approved=True,
             )
         self.assertEqual(result["id"], "paper-order-123")
-        self.assertTrue(any(c["url"].endswith("/v2/orders?status=open&limit=100") for c in self.calls))
+        self.assertTrue(any(c["url"].endswith("/v2/orders?status=open&limit=500") for c in self.calls))
 
     def test_crypto_uses_crypto_time_in_force_and_encoded_symbol(self):
         with patch.dict(os.environ, {"ICC_ALPACA_PAPER_EXECUTION_ENABLED": "true"}):
