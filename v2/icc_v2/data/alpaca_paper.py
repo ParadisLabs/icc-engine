@@ -225,8 +225,28 @@ class AlpacaPaper:
                 None,
             )
             held = _positive_decimal(position.get("qty"), "position qty") if position else Decimal("0")
-            if quantity > held:
-                raise AlpacaPaperError("Paper sell quantity exceeds the existing long position")
+
+            # Reserve shares/units already committed to open sell orders. Without
+            # this check, two individually valid sells could fill and create a short.
+            reserved = Decimal("0")
+            for order in self.orders(status="open", limit=500):
+                order_symbol = str(order.get("symbol", "")).upper().replace("/", "")
+                if order_symbol != normalized_position_symbol or str(order.get("side", "")).lower() != "sell":
+                    continue
+                try:
+                    order_qty = _positive_decimal(order.get("qty"), "open sell order qty")
+                    filled_qty = Decimal(str(order.get("filled_qty", "0")))
+                except (InvalidOperation, TypeError, ValueError) as exc:
+                    raise AlpacaPaperError("Alpaca returned invalid open sell order quantities") from exc
+                if not filled_qty.is_finite() or filled_qty < 0 or filled_qty > order_qty:
+                    raise AlpacaPaperError("Alpaca returned invalid open sell order quantities")
+                reserved += order_qty - filled_qty
+
+            available = max(Decimal("0"), held - reserved)
+            if quantity > available:
+                raise AlpacaPaperError(
+                    "Paper sell quantity exceeds the unreserved existing long position"
+                )
 
         payload = {
             "symbol": normalized,
