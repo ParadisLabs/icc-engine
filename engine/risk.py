@@ -136,15 +136,16 @@ def validate_open(state, p, now=None, lim=None):
         return False, ["clock state invalid"]
     manual = p.get("source") == "manual"
 
-    # Pass the effective limits through so an explicit override (including a
-    # per-deployment kill-file path) is honoured instead of silently ignored.
-    kill = kill_active(state, lim.get("kill_file"))
-    if kill:
-        reasons.append(kill)
-
-    stop = triage(state, now, lim)
-    if stop:
-        reasons.append(stop)
+    # A manual /taken command reports a position that already exists at the
+    # broker. Never leave an existing position untracked because an automated
+    # entry gate is active; those gates still block all engine-generated opens.
+    if not manual:
+        kill = kill_active(state, lim.get("kill_file"))
+        if kill:
+            reasons.append(kill)
+        stop = triage(state, now, lim)
+        if stop:
+            reasons.append(stop)
 
     fl = state.get("focus_list", []) or []
     if not isinstance(fl, list):
@@ -153,7 +154,7 @@ def validate_open(state, p, now=None, lim=None):
     elif any(not isinstance(position, dict) for position in fl):
         reasons.append("open-position record invalid")
         fl = [position for position in fl if isinstance(position, dict)]
-    if len(fl) >= lim["max_concurrent"]:
+    if not manual and len(fl) >= lim["max_concurrent"]:
         reasons.append(f"max concurrent positions reached ({len(fl)}/{lim['max_concurrent']})")
 
     sym = p.get("symbol")
@@ -165,18 +166,19 @@ def validate_open(state, p, now=None, lim=None):
     for t in fl:
         if t.get("symbol") == sym and t.get("direction") == d:
             reasons.append(f"duplicate position: {sym} already tracked in that direction")
-        elif t.get("symbol") == sym and not lim["allow_hedge"]:
+        elif not manual and t.get("symbol") == sym and not lim["allow_hedge"]:
             reasons.append(f"conflicting position: {sym} already open the other way (hedging off)")
 
-    try:
-        raw_opens = float(state.get("day_opens", 0) or 0)
-        opens = int(raw_opens) if math.isfinite(raw_opens) and raw_opens >= 0 else -1
-    except (TypeError, ValueError, OverflowError):
-        opens = -1
-    if opens < 0:
-        reasons.append("daily open-count state invalid")
-    elif opens >= lim["max_opens_day"]:
-        reasons.append(f"daily open cap reached ({opens}/{lim['max_opens_day']})")
+    if not manual:
+        try:
+            raw_opens = float(state.get("day_opens", 0) or 0)
+            opens = int(raw_opens) if math.isfinite(raw_opens) and raw_opens >= 0 else -1
+        except (TypeError, ValueError, OverflowError):
+            opens = -1
+        if opens < 0:
+            reasons.append("daily open-count state invalid")
+        elif opens >= lim["max_opens_day"]:
+            reasons.append(f"daily open cap reached ({opens}/{lim['max_opens_day']})")
 
     # --- stale card -------------------------------------------------------
     created = p.get("created_at")
