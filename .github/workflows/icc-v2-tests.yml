@@ -12,6 +12,8 @@ on:
     paths:
       - 'v2/**'
       - '.github/workflows/icc-v2-tests.yml'
+      - '.mcp.json'
+      - '.claude/agents/**'
 
 jobs:
   test:
@@ -34,16 +36,16 @@ jobs:
               raise SystemExit(f"Expected at least 3 ICC agent profiles, found {len(agents)}")
           for path in agents:
               text = path.read_text(encoding="utf-8")
-              if not text.startswith("---\\n"):
+              if not text.startswith("---\n"):
                   raise SystemExit(f"{path}: missing YAML frontmatter")
               parts = text.split("---", 2)
               if len(parts) != 3:
                   raise SystemExit(f"{path}: malformed frontmatter")
               header = parts[1]
               for key in ("name", "description", "tools"):
-                  if not re.search(rf"(?m)^{key}:\\s*.+$", header):
+                  if not re.search(rf"(?m)^{key}:\s*.+$", header):
                       raise SystemExit(f"{path}: missing {key}")
-              tools = re.search(r"(?m)^tools:\\s*(.+)$", header).group(1)
+              tools = re.search(r"(?m)^tools:\s*(.+)$", header).group(1)
               if any(tool in tools for tool in ("Bash", "Write", "Edit")):
                   raise SystemExit(f"{path}: ICC agents must remain read-only")
           print(f"Validated {len(agents)} read-only ICC agents")
