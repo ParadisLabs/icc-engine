@@ -10,15 +10,11 @@ All execution is manual: the engine scans, decides, tracks, advises.
 import os, json, time, math, sqlite3
 import urllib.request
 from datetime import datetime, timezone
-# Support both package imports (tests) and direct script execution (Actions).
-try:
-    from . import config, data_layer, indicators, regime, risk
-except ImportError:
-    import config
-    import data_layer
-    import indicators
-    import regime
-    import risk
+import config
+import data_layer
+import indicators
+import regime
+import risk
 
 # Structured signal ledger (Phase 5D/E). One row per setup, updated in place as
 # it moves pending → opened → closed/dismissed/rejected, so the full decision
@@ -753,12 +749,13 @@ def start_focus_trade(state, p, tier=None, con=None):
         tg_send(f"Already tracking {config.SYMBOLS[t['symbol']]['name']} that direction — not duplicated.")
         record_signal(con, p, "rejected", "duplicate of an open position")
         return False
-    if len(fl) >= 2:
+    if len(fl) >= 2 and p.get("source") != "manual":
         tg_send("Slots full (2/2) — /close a trade first.")
         record_signal(con, p, "rejected", "concurrent slots full (2/2)")
         return False
     fl.append(t)
-    state["day_opens"] = int(state.get("day_opens", 0)) + 1
+    if p.get("source") != "manual":
+        state["day_opens"] = int(state.get("day_opens", 0)) + 1
     record_signal(con, p, "opened", f"tier={t['tier']} tf={t['tf']}")
     name = config.SYMBOLS[t["symbol"]]["name"]
     d = "BUY" if t["direction"] == 1 else "SELL"
@@ -867,7 +864,39 @@ def handle_ack(con, state, data):
         tg_send(f"🏁 {close_focus(con, state, None, sym)} | Open trades: {len(state.get('focus_list', []))}/2")
 
 def handle_command(con, state, txt):
-    if txt.startswith("/taken"):
+    command = txt.split(maxsplit=1)[0].split("@")[0].lower() if txt.strip() else ""
+    if command == "/kill":
+        state["kill_switch"] = True
+        tg_send("🛑 ICC RISK KILL SWITCH ACTIVE — new automated entries are blocked. Existing tracked positions continue to be managed.")
+    elif command == "/resume":
+        state["kill_switch"] = False
+        active = risk.kill_active(state)
+        if active:
+            tg_send(f"⚠️ ICC remains locked: {active}. Remove the kill file before resuming.")
+        else:
+            tg_send("⚠️ ICC kill switch cleared. Daily-loss, loss-streak, feed-quality and position limits still apply. No position was opened.")
+    elif command == "/risk":
+        lim = risk.limits()
+        kill = risk.kill_active(state)
+        stop = risk.triage(state, lim=lim)
+        try:
+            opens = int(state.get("day_opens", 0) or 0)
+        except (TypeError, ValueError):
+            opens = -1
+        open_positions = len(state.get("focus_list", []) or [])
+        locks = [value for value in (kill, stop) if value]
+        if opens < 0 or opens >= lim["max_opens_day"]:
+            locks.append("daily open cap reached or state invalid")
+        if open_positions >= lim["max_concurrent"]:
+            locks.append("concurrent-position cap reached")
+        status = "LOCKED" if locks else "eligible for a new setup (not an execution)"
+        tg_send(
+            f"🛡 ICC RISK STATUS: {status}\n"
+            f"Daily PnL: {state.get('daily_r', 0)}R | Loss streak: {state.get('loss_streak', 0)}\n"
+            f"Open positions: {open_positions}/{lim['max_concurrent']} | Engine opens today: {opens}/{lim['max_opens_day']}\n"
+            + ("Locks: " + "; ".join(locks) if locks else "No active entry lock.")
+        )
+    elif txt.startswith("/taken"):
         parts = txt.split()
         if len(parts) >= 6:
             sym = parts[1].upper()
@@ -916,16 +945,42 @@ def handle_command(con, state, txt):
 
 def process_updates(con, state):
     ups = tg_get_updates(state.get("tg_offset", 0) + 1)
+    expected_chat = str(os.environ.get("TELEGRAM_CHAT_ID", "")).strip()
+    allowed_user = str(os.environ.get("TELEGRAM_ALLOWED_USER_ID", "")).strip()
+    if not expected_chat:
+        print("[telegram] TELEGRAM_CHAT_ID is missing; inbound controls are disabled")
+    elif expected_chat.startswith("-") and not allowed_user:
+        print("[telegram] group controls disabled; set TELEGRAM_ALLOWED_USER_ID to authorize one operator")
     for u in ups:
         state["tg_offset"] = max(state.get("tg_offset", 0), u.get("update_id", 0))
-        if "callback_query" in u:
-            cq = u["callback_query"]
+        cq = u.get("callback_query") if isinstance(u, dict) else None
+        message = (cq.get("message") if isinstance(cq, dict) else None) or u.get("message", {})
+        message = message if isinstance(message, dict) else {}
+        chat = message.get("chat") or {}
+        sender = (cq.get("from") if isinstance(cq, dict) else None) or message.get("from") or {}
+        chat_id = str(chat.get("id", "")).strip()
+        user_id = str(sender.get("id", "")).strip()
+
+        # Fail closed: a configured destination chat is also the inbound
+        # allowlist. Private chats are owner-only by construction; groups can
+        # additionally set TELEGRAM_ALLOWED_USER_ID to restrict button/command
+        # use to one operator.
+        if not expected_chat or chat_id != expected_chat:
+            continue
+        # Group/channel chats require an explicit operator user ID; a chat ID
+        # alone would allow every member to issue control commands.
+        if expected_chat.startswith("-") and not allowed_user:
+            continue
+        if allowed_user and user_id != allowed_user:
+            continue
+
+        if isinstance(cq, dict):
             try:
                 tg("answerCallbackQuery", {"callback_query_id": cq["id"]})
             except Exception:
                 pass
             handle_ack(con, state, cq.get("data", ""))
-        elif "message" in u:
+        elif isinstance(u.get("message"), dict):
             handle_command(con, state, (u["message"].get("text") or "").strip())
 
 # ---------------- replay learning (path-aware) ----------------

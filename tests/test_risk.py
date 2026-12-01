@@ -11,8 +11,10 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ENGINE_DIR = os.path.join(os.path.dirname(HERE), "engine")
+sys.path.insert(0, ENGINE_DIR)
 
-from engine import risk
+import risk  # noqa: E402
+import config  # noqa: E402
 
 NOW = 1_800_000_000
 
@@ -242,12 +244,68 @@ class TestManualEntries(unittest.TestCase):
         self.assertFalse(ok)
         self.assertTrue(any("below entry for a BUY" in r for r in reasons))
 
-    def test_manual_entry_still_respects_concurrency(self):
-        st = state(focus_list=[open_trade("US30"), open_trade("BTC")])
-        ok, reasons = run(pending(source="manual", tf="manual"), st)
-        self.assertFalse(ok)
-        self.assertTrue(any("max concurrent" in r for r in reasons))
+    def test_manual_entry_does_not_require_target(self):
+        p = pending(source="manual", tf="manual")
+        p.pop("tp")
+        ok, reasons = run(p)
+        self.assertTrue(ok, reasons)
 
+    def test_boolean_direction_is_rejected(self):
+        ok, reasons = run(pending(direction=True))
+        self.assertFalse(ok)
+        self.assertTrue(any("direction" in reason for reason in reasons))
+
+    def test_invalid_open_position_record_fails_closed(self):
+        ok, reasons = run(pending(), state(focus_list=["corrupt-position"]))
+        self.assertFalse(ok)
+        self.assertTrue(any("open-position record invalid" in reason for reason in reasons))
+
+    def test_manual_entry_is_tracked_over_automated_concurrency_cap(self):
+        st = state(
+            focus_list=[open_trade("US30"), open_trade("BTC")],
+            kill_switch=True, daily_r=-3.0, day_opens=6, pause_until=NOW + 600,
+        )
+        ok, reasons = run(pending(source="manual", tf="manual"), st)
+        self.assertTrue(ok, reasons)
+
+
+    def test_non_finite_prices_are_rejected(self):
+        for value in (float("nan"), float("inf"), float("-inf")):
+            ok, reasons = run(pending(entry=value))
+            self.assertFalse(ok)
+            self.assertTrue(any("entry" in reason for reason in reasons))
+
+    def test_non_finite_target_is_rejected(self):
+        for value in (float("nan"), float("inf")):
+            ok, reasons = run(pending(tp=value))
+            self.assertFalse(ok)
+            self.assertTrue(any("target" in reason for reason in reasons))
+
+    def test_future_card_and_bar_timestamps_are_rejected(self):
+        ok, reasons = run(pending(created_at=NOW + 600))
+        self.assertFalse(ok)
+        self.assertTrue(any("future" in reason for reason in reasons))
+        ok, reasons = run(pending(bar_ts=NOW + 600))
+        self.assertFalse(ok)
+        self.assertTrue(any("future" in reason for reason in reasons))
+
+    def test_invalid_daily_pnl_state_fails_closed(self):
+        ok, reasons = run(pending(), state(daily_r=float("nan")))
+        self.assertFalse(ok)
+        self.assertTrue(any("risk state invalid" in reason for reason in reasons))
+
+    def test_invalid_limit_overrides_fall_back_to_safe_defaults(self):
+        os.environ["RISK_MAX_CONCURRENT"] = "nan"
+        os.environ["RISK_MAX_OPENS_DAY"] = "-1"
+        os.environ["RISK_DAILY_LOSS_R"] = "nan"
+        try:
+            effective = risk.limits()
+        finally:
+            for key in ("RISK_MAX_CONCURRENT", "RISK_MAX_OPENS_DAY", "RISK_DAILY_LOSS_R"):
+                os.environ.pop(key, None)
+        self.assertEqual(effective["max_concurrent"], 2)
+        self.assertEqual(effective["max_opens_day"], 6)
+        self.assertEqual(effective["daily_loss_r"], config.DAILY_LOSS_R)
 
 class TestFeedValidation(unittest.TestCase):
     def bars(self, n=40, step=900, start=None, last=None):
@@ -262,6 +320,14 @@ class TestFeedValidation(unittest.TestCase):
         self.assertEqual(fatal, [])
         self.assertEqual(dropped, [])
         self.assertEqual(len(clean), 40)
+
+    def test_non_finite_feed_values_are_dropped(self):
+        series = self.bars()
+        series[-1] = (series[-1][0], float("nan"), 101.0, 99.0, 100.5)
+        clean, fatal, dropped = risk.validate_bars(series, "15m", now=NOW, lim=limits())
+        self.assertEqual(len(clean), 39)
+        self.assertFalse(fatal)
+        self.assertEqual(dropped, ["non-finite value"])
 
     def test_malformed_row_is_dropped_not_fatal(self):
         series = self.bars() + [("nope", 1, 2, 3, 4)]

@@ -15,8 +15,9 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ENGINE_DIR = os.path.join(os.path.dirname(HERE), "engine")
+sys.path.insert(0, ENGINE_DIR)
 
-from engine import engine
+import engine  # noqa: E402
 
 
 def pending_setup(**over):
@@ -110,6 +111,20 @@ class TestOpenFunnel(FunnelBase):
         ok = engine.start_focus_trade(st, p, con=self.db)
         self.assertFalse(ok)
         self.assertIn("market data age unknown", self.signals()[0][1])
+
+    def test_manual_position_is_recorded_even_when_automated_gates_are_active(self):
+        st = fresh_state(
+            kill_switch=True, daily_r=-3.0, day_opens=6,
+            pause_until=int(time.time()) + 600,
+            focus_list=[
+                {"symbol": "US30", "direction": 1, "entry": 100.0, "sl": 99.0},
+                {"symbol": "BTC", "direction": -1, "entry": 50000.0, "sl": 51000.0},
+            ],
+        )
+        ok = engine.start_focus_trade(st, pending_setup(source="manual", tf="manual"), con=self.db)
+        self.assertTrue(ok, self.signals())
+        self.assertEqual(len(st["focus_list"]), 3)
+        self.assertEqual(st["day_opens"], 6)
 
     def test_manual_entry_registers_without_card_age(self):
         st = fresh_state()

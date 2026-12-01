@@ -1,8 +1,6 @@
 name: ICC Engine Scan
 
 on:
-  pull_request:
-    branches: [main]
   schedule:
     - cron: "*/10 * * * *"
   workflow_dispatch:
@@ -14,21 +12,7 @@ permissions:
   contents: write
 
 jobs:
-  validate:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-      - name: Compile and test scan health gate
-        run: python -m py_compile engine/scan_health.py engine/engine.py engine/pressure.py engine/hub_sync.py tests/test_scan_health.py && python -m unittest discover -s tests -v
-
   scan:
-    # Scheduled scans stay paused. Only an explicit manual run or an OpsHub
-    # operator dispatch may start this alert/research workflow.
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'repository_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -40,7 +24,8 @@ jobs:
         with:
           python-version: "3.11"
 
-      # Fail fast on every enabled scan; tests run before any market-data access.
+      # Fail fast: the risk firewall, config-integrity and open-funnel tests run
+      # before any scan, so a broken guard can never reach production state.
       - name: Unit + integration tests
         run: python -m unittest discover -s tests -v
 
@@ -48,9 +33,11 @@ jobs:
         run: |
           set -o pipefail
           python engine/engine.py 2>&1 | tee main_scan.log
+          python engine/scan_health.py main_scan.log
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_ALLOWED_USER_ID: ${{ secrets.TELEGRAM_ALLOWED_USER_ID }}
           # Button presses recorded by OpsHub (POST /acks) are applied at scan start
           HUB_URL: ${{ secrets.HUB_URL }}
           HUB_WEBHOOK_SECRET: ${{ secrets.HUB_WEBHOOK_SECRET }}
@@ -66,10 +53,6 @@ jobs:
         env:
           HUB_URL: ${{ secrets.HUB_URL }}
           HUB_WEBHOOK_SECRET: ${{ secrets.HUB_WEBHOOK_SECRET }}
-
-      - name: Fail workflow when no symbols were analysed
-        if: always()
-        run: python engine/scan_health.py main_scan.log
 
       - name: Commit memory
         run: |

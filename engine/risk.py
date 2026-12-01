@@ -27,49 +27,64 @@ Checks, in order:
  12. entry sanity
 
 Manual entries (`p["source"] == "manual"`, produced only by the owner's
-/taken command) carry no card and no feed bar: the position already exists at
-the broker, so refusing to register it would leave it UNMANAGED. They are
-validated for structural safety only (entry/stop validity, duplicates,
-concurrency, daily cap); card-age, feed-age and the R:R envelope are skipped and
-the audit record stores `source=manual`. Engine-generated setups always carry
-created_at + bar_ts and get every check.
+/taken command) report a position that already exists at the broker. Automated
+entry gates (kill switch, loss locks, concurrency and daily-open caps) must not
+leave that position UNMANAGED, so manual registration bypasses those gates and
+does not consume an engine-open slot. Structural price/stop checks and duplicate
+tracking still apply. Card-age, feed-age and the R:R envelope are skipped; the
+audit record stores `source=manual`. Engine-generated setups always carry
+created_at + bar_ts and get every automated entry check.
 """
 
+import math
 import os
 import time
 
-try:
-    from . import config
-except ImportError:
-    import config
+import config
 
 
 # ---------------------------------------------------------------- config glue
 def _env_float(name, default):
     try:
-        return float(os.environ.get(name, default))
-    except (TypeError, ValueError):
+        value = float(os.environ.get(name, default))
+    except (TypeError, ValueError, OverflowError):
         return float(default)
+    return value if math.isfinite(value) else float(default)
 
 
-def _env_int(name, default):
+def _env_int(name, default, *, minimum=0, maximum=1_000_000):
     try:
-        return int(float(os.environ.get(name, default)))
-    except (TypeError, ValueError):
+        raw = float(os.environ.get(name, default))
+        if not math.isfinite(raw):
+            return int(default)
+        value = int(raw)
+    except (TypeError, ValueError, OverflowError):
         return int(default)
+    return value if minimum <= value <= maximum else int(default)
+
+
+def _finite_number(value):
+    return (
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and math.isfinite(float(value))
+    )
 
 
 def limits():
     """Effective risk limits: config defaults, overridable per deployment."""
+    daily_loss_r = _env_float("RISK_DAILY_LOSS_R", config.DAILY_LOSS_R)
+    if daily_loss_r < -10.0 or daily_loss_r > 0:
+        daily_loss_r = float(config.DAILY_LOSS_R)
     return {
-        "daily_loss_r": _env_float("RISK_DAILY_LOSS_R", config.DAILY_LOSS_R),
-        "max_concurrent": _env_int("RISK_MAX_CONCURRENT", 2),
-        "max_opens_day": _env_int("RISK_MAX_OPENS_DAY", 6),
-        "pending_max_age_s": _env_int("RISK_PENDING_MAX_AGE_S", 1800),
-        "bar_max_age_s": _env_int("RISK_BAR_MAX_AGE_S", 1800),
-        "daily_bar_max_age_s": _env_int("RISK_DAILY_BAR_MAX_AGE_S", 3 * 86400),
-        "allow_hedge": _env_int("RISK_ALLOW_HEDGE", 0) == 1,
-        "allow_unknown_age": _env_int("RISK_ALLOW_UNKNOWN_AGE", 0) == 1,
+        "daily_loss_r": daily_loss_r,
+        "max_concurrent": _env_int("RISK_MAX_CONCURRENT", 2, minimum=1, maximum=20),
+        "max_opens_day": _env_int("RISK_MAX_OPENS_DAY", 6, minimum=1, maximum=100),
+        "pending_max_age_s": _env_int("RISK_PENDING_MAX_AGE_S", 1800, minimum=30, maximum=86400),
+        "bar_max_age_s": _env_int("RISK_BAR_MAX_AGE_S", 1800, minimum=30, maximum=86400),
+        "daily_bar_max_age_s": _env_int("RISK_DAILY_BAR_MAX_AGE_S", 3 * 86400, minimum=3600, maximum=30 * 86400),
+        "allow_hedge": _env_int("RISK_ALLOW_HEDGE", 0, maximum=1) == 1,
+        "allow_unknown_age": _env_int("RISK_ALLOW_UNKNOWN_AGE", 0, maximum=1) == 1,
         "min_tp_r": float(config.MIN_TP),
         "max_tp_r": float(config.MAX_TP),
         "kill_file": os.environ.get("RISK_KILL_FILE", "data/KILL"),
@@ -82,20 +97,27 @@ def kill_active(state=None, path=None):
     if state is not None and state.get("kill_switch"):
         return "kill switch set in state"
     try:
-        if os.path.exists(p):
-            return f"kill file present ({p})"
+        os.stat(p)
+    except FileNotFoundError:
+        return None
     except OSError:
-        pass
-    return None
+        return "kill switch state unavailable — refusing new opens"
+    return f"kill file present ({p})"
 
 
 def triage(state, now=None, lim=None):
     """Session-level stop conditions: pause window and daily loss budget."""
     now = time.time() if now is None else now
     lim = lim or limits()
-    if now < state.get("pause_until", 0):
+    if not _finite_number(now):
+        return "clock state invalid"
+    pause_until = state.get("pause_until", 0)
+    daily_r = state.get("daily_r", 0.0)
+    if not _finite_number(pause_until) or not _finite_number(daily_r):
+        return "risk state invalid — refusing new opens"
+    if now < pause_until:
         return "loss-streak pause active"
-    if state.get("daily_r", 0.0) <= lim["daily_loss_r"]:
+    if daily_r <= lim["daily_loss_r"]:
         return "daily loss limit reached"
     return None
 
@@ -109,33 +131,55 @@ def validate_open(state, p, now=None, lim=None):
     now = time.time() if now is None else now
     lim = lim or limits()
     reasons = []
+    if not isinstance(state, dict) or not isinstance(p, dict):
+        return False, ["risk input state/setup is invalid"]
+    if not _finite_number(now):
+        return False, ["clock state invalid"]
     manual = p.get("source") == "manual"
 
-    # Pass the effective limits through so an explicit override (including a
-    # per-deployment kill-file path) is honoured instead of silently ignored.
-    kill = kill_active(state, lim.get("kill_file"))
-    if kill:
-        reasons.append(kill)
-
-    stop = triage(state, now, lim)
-    if stop:
-        reasons.append(stop)
+    # A manual /taken command reports a position that already exists at the
+    # broker. Never leave an existing position untracked because an automated
+    # entry gate is active; those gates still block all engine-generated opens.
+    if not manual:
+        kill = kill_active(state, lim.get("kill_file"))
+        if kill:
+            reasons.append(kill)
+        stop = triage(state, now, lim)
+        if stop:
+            reasons.append(stop)
 
     fl = state.get("focus_list", []) or []
-    if len(fl) >= lim["max_concurrent"]:
+    if not isinstance(fl, list):
+        reasons.append("open-position state invalid")
+        fl = []
+    elif any(not isinstance(position, dict) for position in fl):
+        reasons.append("open-position record invalid")
+        fl = [position for position in fl if isinstance(position, dict)]
+    if not manual and len(fl) >= lim["max_concurrent"]:
         reasons.append(f"max concurrent positions reached ({len(fl)}/{lim['max_concurrent']})")
 
     sym = p.get("symbol")
     d = p.get("direction")
+    if not isinstance(sym, str) or not sym.strip():
+        reasons.append("symbol is missing or invalid")
+    if isinstance(d, bool) or d not in (-1, 1):
+        reasons.append("direction must be BUY (1) or SELL (-1)")
     for t in fl:
         if t.get("symbol") == sym and t.get("direction") == d:
             reasons.append(f"duplicate position: {sym} already tracked in that direction")
-        elif t.get("symbol") == sym and not lim["allow_hedge"]:
+        elif not manual and t.get("symbol") == sym and not lim["allow_hedge"]:
             reasons.append(f"conflicting position: {sym} already open the other way (hedging off)")
 
-    opens = int(state.get("day_opens", 0) or 0)
-    if opens >= lim["max_opens_day"]:
-        reasons.append(f"daily open cap reached ({opens}/{lim['max_opens_day']})")
+    if not manual:
+        try:
+            raw_opens = float(state.get("day_opens", 0) or 0)
+            opens = int(raw_opens) if math.isfinite(raw_opens) and raw_opens >= 0 else -1
+        except (TypeError, ValueError, OverflowError):
+            opens = -1
+        if opens < 0:
+            reasons.append("daily open-count state invalid")
+        elif opens >= lim["max_opens_day"]:
+            reasons.append(f"daily open cap reached ({opens}/{lim['max_opens_day']})")
 
     # --- stale card -------------------------------------------------------
     created = p.get("created_at")
@@ -144,9 +188,13 @@ def validate_open(state, p, now=None, lim=None):
     elif created is None:
         if not lim["allow_unknown_age"]:
             reasons.append("signal age unknown — refusing to open (fail closed)")
+    elif not _finite_number(created):
+        reasons.append("signal timestamp invalid — refusing to open")
     else:
         age = now - float(created)
-        if age > lim["pending_max_age_s"]:
+        if age < -120:
+            reasons.append("signal timestamp is in the future — refusing to open")
+        elif age > lim["pending_max_age_s"]:
             reasons.append(f"stale signal: card is {int(age)}s old (max {lim['pending_max_age_s']}s)")
 
     # --- market data age --------------------------------------------------
@@ -156,21 +204,29 @@ def validate_open(state, p, now=None, lim=None):
     elif bar_ts is None:
         if not lim["allow_unknown_age"]:
             reasons.append("market data age unknown — refusing to open (fail closed)")
+    elif not _finite_number(bar_ts):
+        reasons.append("market-data timestamp invalid — refusing to open")
     else:
         bar_age = now - float(bar_ts)
         cap = lim["daily_bar_max_age_s"] if p.get("tf") == "1d" else lim["bar_max_age_s"]
-        if bar_age > cap:
+        if bar_age < -120:
+            reasons.append("market-data timestamp is in the future — refusing to open")
+        elif bar_age > cap:
             reasons.append(f"stale market data: last bar {int(bar_age)}s old (max {int(cap)}s)")
 
     # --- stop-loss validity ----------------------------------------------
     entry, sl = p.get("entry"), p.get("sl")
-    if not isinstance(entry, (int, float)) or entry <= 0:
+    if not _finite_number(entry) or entry <= 0:
         reasons.append("invalid entry price")
-    if not isinstance(sl, (int, float)) or sl <= 0:
+    if sl is None:
         reasons.append("stop loss missing")
-    elif isinstance(entry, (int, float)) and entry > 0:
+    elif not _finite_number(sl) or sl <= 0:
+        reasons.append("stop loss invalid")
+    elif _finite_number(entry) and entry > 0:
         risk = abs(entry - sl)
-        if risk <= 0:
+        if not math.isfinite(risk):
+            reasons.append("non-finite stop distance")
+        elif risk <= 0:
             reasons.append("zero risk: entry equals stop")
         elif d == 1 and sl >= entry:
             reasons.append("stop must be below entry for a BUY")
@@ -179,13 +235,16 @@ def validate_open(state, p, now=None, lim=None):
 
     # --- reward bounds ----------------------------------------------------
     tp_r = p.get("tp")
-    if not isinstance(tp_r, (int, float)):
-        reasons.append("target missing")
-    elif not manual and (tp_r < lim["min_tp_r"] or tp_r > lim["max_tp_r"]):
-        reasons.append(
-            f"target {tp_r:.2f}R outside configured envelope "
-            f"{lim['min_tp_r']:.2f}-{lim['max_tp_r']:.2f}R"
-        )
+    if not manual:
+        if tp_r is None:
+            reasons.append("target missing")
+        elif not _finite_number(tp_r):
+            reasons.append("target invalid")
+        elif tp_r < lim["min_tp_r"] or tp_r > lim["max_tp_r"]:
+            reasons.append(
+                f"target {tp_r:.2f}R outside configured envelope "
+                f"{lim['min_tp_r']:.2f}-{lim['max_tp_r']:.2f}R"
+            )
 
     return (len(reasons) == 0, reasons)
 
@@ -223,8 +282,11 @@ def validate_bars(bars, interval, now=None, lim=None):
             ts, o, h, l, c = b[0], b[1], b[2], b[3], b[4]
             ts = float(ts)
             o, h, l, c = float(o), float(h), float(l), float(c)
-        except (TypeError, ValueError, IndexError):
+        except (TypeError, ValueError, IndexError, OverflowError):
             dropped.append("malformed row")
+            continue
+        if not all(math.isfinite(v) for v in (ts, o, h, l, c)):
+            dropped.append("non-finite value")
             continue
         if not all(v > 0 for v in (o, h, l, c)):
             dropped.append("non-positive price")

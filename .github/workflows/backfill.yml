@@ -1,0 +1,57 @@
+name: ICC Engine Backfill
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: Type BACKFILL to confirm a one-time write to data/memory.db
+        required: true
+        type: string
+permissions:
+  contents: write
+concurrency:
+  group: icc-engine
+  cancel-in-progress: false
+jobs:
+  backfill:
+    if: github.ref == 'refs/heads/main' && inputs.confirm == 'BACKFILL'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run backfill
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python engine/backfill.py
+      - name: Commit memory
+        run: |
+          git config user.name "icc-engine-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/
+          if git diff --cached --quiet; then
+            echo "no changes"
+            exit 0
+          fi
+          git commit -m "historical backfill [skip ci]"
+          for attempt in 1 2 3; do
+            if git pull --rebase --autostash origin main; then
+              if git push; then
+                echo "memory pushed"
+                exit 0
+              fi
+            else
+              echo "rebase conflict — newest run's memory wins"
+              git rebase --abort 2>/dev/null || true
+              git fetch origin main
+              git reset --soft origin/main
+              git add data/
+              git commit -m "historical backfill [skip ci]" || true
+            fi
+            echo "attempt $attempt failed — retrying"
+            sleep $((attempt * 10))
+          done
+          echo "could not push this run"
+          exit 1

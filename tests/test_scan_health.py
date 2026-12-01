@@ -1,6 +1,11 @@
+import os
+import sys
 import unittest
 
-from engine.scan_health import analysed_counts
+ENGINE_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "engine")
+sys.path.insert(0, ENGINE_DIR)
+
+from scan_health import analysed_counts
 
 
 class ScanHealthTests(unittest.TestCase):
