@@ -11,8 +11,9 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ENGINE_DIR = os.path.join(os.path.dirname(HERE), "engine")
+sys.path.insert(0, ENGINE_DIR)
 
-from engine import risk
+import risk  # noqa: E402
 
 NOW = 1_800_000_000
 
