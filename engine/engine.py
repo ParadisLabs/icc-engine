@@ -749,7 +749,7 @@ def start_focus_trade(state, p, tier=None, con=None):
         tg_send(f"Already tracking {config.SYMBOLS[t['symbol']]['name']} that direction — not duplicated.")
         record_signal(con, p, "rejected", "duplicate of an open position")
         return False
-    if len(fl) >= 2:
+    if len(fl) >= 2 and p.get("source") != "manual":
         tg_send("Slots full (2/2) — /close a trade first.")
         record_signal(con, p, "rejected", "concurrent slots full (2/2)")
         return False
