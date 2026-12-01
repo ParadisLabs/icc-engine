@@ -260,11 +260,13 @@ class TestManualEntries(unittest.TestCase):
         self.assertFalse(ok)
         self.assertTrue(any("open-position record invalid" in reason for reason in reasons))
 
-    def test_manual_entry_still_respects_concurrency(self):
-        st = state(focus_list=[open_trade("US30"), open_trade("BTC")])
+    def test_manual_entry_is_tracked_over_automated_concurrency_cap(self):
+        st = state(
+            focus_list=[open_trade("US30"), open_trade("BTC")],
+            kill_switch=True, daily_r=-3.0, day_opens=6, pause_until=NOW + 600,
+        )
         ok, reasons = run(pending(source="manual", tf="manual"), st)
-        self.assertFalse(ok)
-        self.assertTrue(any("max concurrent" in r for r in reasons))
+        self.assertTrue(ok, reasons)
 
 
     def test_non_finite_prices_are_rejected(self):
