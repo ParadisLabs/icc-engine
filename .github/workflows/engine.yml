@@ -38,8 +38,9 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           TELEGRAM_ALLOWED_USER_ID: ${{ secrets.TELEGRAM_ALLOWED_USER_ID }}
+          TELEGRAM_POLLING_ENABLED: "false"
           # Button presses recorded by OpsHub (POST /acks) are applied at scan start
-          HUB_URL: ${{ secrets.HUB_URL }}
+          HUB_URL: https://opshub.landryparadis012.workers.dev
           HUB_WEBHOOK_SECRET: ${{ secrets.HUB_WEBHOOK_SECRET }}
 
       - name: Pressure scan (V3)
@@ -51,7 +52,7 @@ jobs:
       - name: Sync events to OpsHub
         run: python engine/hub_sync.py
         env:
-          HUB_URL: ${{ secrets.HUB_URL }}
+          HUB_URL: https://opshub.landryparadis012.workers.dev
           HUB_WEBHOOK_SECRET: ${{ secrets.HUB_WEBHOOK_SECRET }}
 
       - name: Commit memory
