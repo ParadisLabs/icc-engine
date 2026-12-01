@@ -50,6 +50,17 @@ class TelegramAuthorizationTests(unittest.TestCase):
             engine.process_updates(None, state)
         command.assert_called_once_with(None, state, "/risk")
 
+    def test_group_chat_requires_explicit_user_allowlist(self):
+        updates = [
+            {"update_id": 1, "message": {"chat": {"id": -1001}, "from": {"id": 77}, "text": "/kill"}},
+        ]
+        state = {"tg_offset": 0}
+        with patch.dict(os.environ, {"TELEGRAM_CHAT_ID": "-1001", "TELEGRAM_ALLOWED_USER_ID": ""}, clear=False), \
+             patch.object(engine, "tg_get_updates", return_value=updates), \
+             patch.object(engine, "handle_command") as command:
+            engine.process_updates(None, state)
+        command.assert_not_called()
+
     def test_missing_chat_allowlist_fails_closed(self):
         updates = [
             {"update_id": 1, "message": {"chat": {"id": 123}, "from": {"id": 123}, "text": "/kill"}},
