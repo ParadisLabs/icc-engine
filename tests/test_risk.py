@@ -14,6 +14,7 @@ ENGINE_DIR = os.path.join(os.path.dirname(HERE), "engine")
 sys.path.insert(0, ENGINE_DIR)
 
 import risk  # noqa: E402
+import config  # noqa: E402
 
 NOW = 1_800_000_000
 
@@ -242,6 +243,22 @@ class TestManualEntries(unittest.TestCase):
         ok, reasons = run(pending(source="manual", tf="manual", sl=2660.0))
         self.assertFalse(ok)
         self.assertTrue(any("below entry for a BUY" in r for r in reasons))
+
+    def test_manual_entry_does_not_require_target(self):
+        p = pending(source="manual", tf="manual")
+        p.pop("tp")
+        ok, reasons = run(p)
+        self.assertTrue(ok, reasons)
+
+    def test_boolean_direction_is_rejected(self):
+        ok, reasons = run(pending(direction=True))
+        self.assertFalse(ok)
+        self.assertTrue(any("direction" in reason for reason in reasons))
+
+    def test_invalid_open_position_record_fails_closed(self):
+        ok, reasons = run(pending(), state(focus_list=["corrupt-position"]))
+        self.assertFalse(ok)
+        self.assertTrue(any("open-position record invalid" in reason for reason in reasons))
 
     def test_manual_entry_still_respects_concurrency(self):
         st = state(focus_list=[open_trade("US30"), open_trade("BTC")])
