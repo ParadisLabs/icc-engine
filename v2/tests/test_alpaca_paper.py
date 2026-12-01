@@ -152,6 +152,21 @@ class AlpacaPaperTests(unittest.TestCase):
         self.assertEqual(result["id"], "paper-order-123")
         self.assertTrue(any(c["url"].endswith("/v2/orders?status=open&limit=500") for c in self.calls))
 
+    def test_sell_fails_closed_when_open_order_result_is_truncated(self):
+        self.open_orders = [
+            {"symbol": "AAPL", "side": "buy", "qty": "1", "filled_qty": "0"}
+            for _ in range(500)
+        ]
+        with patch.dict(os.environ, {"ICC_ALPACA_PAPER_EXECUTION_ENABLED": "true"}):
+            with self.assertRaisesRegex(AlpacaPaperError, "500-order limit"):
+                self.adapter.submit_limit_order(
+                    symbol="AAPL", qty="1", side="sell", limit_price="100",
+                    asset_type="equity", max_notional_usd="100",
+                    client_order_id="icc-paper-aapl-truncated-open-orders",
+                    human_approved=True,
+                )
+        self.assertFalse(any(c["method"] == "POST" for c in self.calls))
+
     def test_crypto_uses_crypto_time_in_force_and_encoded_symbol(self):
         with patch.dict(os.environ, {"ICC_ALPACA_PAPER_EXECUTION_ENABLED": "true"}):
             result = self.adapter.submit_limit_order(
