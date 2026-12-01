@@ -27,12 +27,13 @@ Checks, in order:
  12. entry sanity
 
 Manual entries (`p["source"] == "manual"`, produced only by the owner's
-/taken command) carry no card and no feed bar: the position already exists at
-the broker, so refusing to register it would leave it UNMANAGED. They are
-validated for structural safety only (entry/stop validity, duplicates,
-concurrency, daily cap); card-age, feed-age and the R:R envelope are skipped and
-the audit record stores `source=manual`. Engine-generated setups always carry
-created_at + bar_ts and get every check.
+/taken command) report a position that already exists at the broker. Automated
+entry gates (kill switch, loss locks, concurrency and daily-open caps) must not
+leave that position UNMANAGED, so manual registration bypasses those gates and
+does not consume an engine-open slot. Structural price/stop checks and duplicate
+tracking still apply. Card-age, feed-age and the R:R envelope are skipped; the
+audit record stores `source=manual`. Engine-generated setups always carry
+created_at + bar_ts and get every automated entry check.
 """
 
 import math
