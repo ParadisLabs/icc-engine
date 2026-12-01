@@ -218,8 +218,10 @@ def validate_open(state, p, now=None, lim=None):
     entry, sl = p.get("entry"), p.get("sl")
     if not _finite_number(entry) or entry <= 0:
         reasons.append("invalid entry price")
-    if not _finite_number(sl) or sl <= 0:
-        reasons.append("stop loss missing or invalid")
+    if sl is None:
+        reasons.append("stop loss missing")
+    elif not _finite_number(sl) or sl <= 0:
+        reasons.append("stop loss invalid")
     elif _finite_number(entry) and entry > 0:
         risk = abs(entry - sl)
         if not math.isfinite(risk):
@@ -234,8 +236,10 @@ def validate_open(state, p, now=None, lim=None):
     # --- reward bounds ----------------------------------------------------
     tp_r = p.get("tp")
     if not manual:
-        if not _finite_number(tp_r):
-            reasons.append("target missing or invalid")
+        if tp_r is None:
+            reasons.append("target missing")
+        elif not _finite_number(tp_r):
+            reasons.append("target invalid")
         elif tp_r < lim["min_tp_r"] or tp_r > lim["max_tp_r"]:
             reasons.append(
                 f"target {tp_r:.2f}R outside configured envelope "
