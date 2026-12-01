@@ -19,6 +19,15 @@ class FxUniverseTests(unittest.TestCase):
         )
         self.assertEqual(parse_instrument("usd_jpy").base_currency, "USD")
 
+    def test_usd_event_includes_gold_spot_quote_candidate(self):
+        self.assertEqual(
+            event_relevant_instruments("USD")[:1],
+            ("XAU_USD",),
+        )
+        gold = parse_instrument("XAU_USD")
+        self.assertEqual(gold.instrument_type, "spot_metal_quote")
+        self.assertEqual(gold.base_currency, "XAU")
+
     def test_invalid_currency_and_pair_rejected(self):
         with self.assertRaises(ValueError):
             event_relevant_instruments("US")
