@@ -228,8 +228,13 @@ class AlpacaPaper:
 
             # Reserve shares/units already committed to open sell orders. Without
             # this check, two individually valid sells could fill and create a short.
+            open_orders = self.orders(status="open", limit=500)
+            if len(open_orders) >= 500:
+                raise AlpacaPaperError(
+                    "Cannot verify sell capacity because the open-order result reached its 500-order limit"
+                )
             reserved = Decimal("0")
-            for order in self.orders(status="open", limit=500):
+            for order in open_orders:
                 order_symbol = str(order.get("symbol", "")).upper().replace("/", "")
                 if order_symbol != normalized_position_symbol or str(order.get("side", "")).lower() != "sell":
                     continue
