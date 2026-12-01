@@ -963,6 +963,10 @@ def process_updates(con, state):
         # use to one operator.
         if not expected_chat or chat_id != expected_chat:
             continue
+        # Group/channel chats require an explicit operator user ID; a chat ID
+        # alone would allow every member to issue control commands.
+        if expected_chat.startswith("-") and not allowed_user:
+            continue
         if allowed_user and user_id != allowed_user:
             continue
 
