@@ -947,6 +947,10 @@ def process_updates(con, state):
     ups = tg_get_updates(state.get("tg_offset", 0) + 1)
     expected_chat = str(os.environ.get("TELEGRAM_CHAT_ID", "")).strip()
     allowed_user = str(os.environ.get("TELEGRAM_ALLOWED_USER_ID", "")).strip()
+    if not expected_chat:
+        print("[telegram] TELEGRAM_CHAT_ID is missing; inbound controls are disabled")
+    elif expected_chat.startswith("-") and not allowed_user:
+        print("[telegram] group controls disabled; set TELEGRAM_ALLOWED_USER_ID to authorize one operator")
     for u in ups:
         state["tg_offset"] = max(state.get("tg_offset", 0), u.get("update_id", 0))
         cq = u.get("callback_query") if isinstance(u, dict) else None
