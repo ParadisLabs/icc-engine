@@ -8,7 +8,7 @@ on:
       - '.mcp.json'
       - '.claude/agents/**'
   push:
-    branches: [main, v2-foundation, 'feat/**']
+    branches: [main, v2-foundation, 'feat/**', 'icc/**']
     paths:
       - 'v2/**'
       - '.github/workflows/icc-v2-tests.yml'
