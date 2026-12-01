@@ -73,7 +73,7 @@ def _finite_number(value):
 def limits():
     """Effective risk limits: config defaults, overridable per deployment."""
     daily_loss_r = _env_float("RISK_DAILY_LOSS_R", config.DAILY_LOSS_R)
-    if daily_loss_r > 0:
+    if daily_loss_r < -10.0 or daily_loss_r > 0:
         daily_loss_r = float(config.DAILY_LOSS_R)
     return {
         "daily_loss_r": daily_loss_r,
@@ -150,11 +150,18 @@ def validate_open(state, p, now=None, lim=None):
     if not isinstance(fl, list):
         reasons.append("open-position state invalid")
         fl = []
+    elif any(not isinstance(position, dict) for position in fl):
+        reasons.append("open-position record invalid")
+        fl = [position for position in fl if isinstance(position, dict)]
     if len(fl) >= lim["max_concurrent"]:
         reasons.append(f"max concurrent positions reached ({len(fl)}/{lim['max_concurrent']})")
 
     sym = p.get("symbol")
     d = p.get("direction")
+    if not isinstance(sym, str) or not sym.strip():
+        reasons.append("symbol is missing or invalid")
+    if isinstance(d, bool) or d not in (-1, 1):
+        reasons.append("direction must be BUY (1) or SELL (-1)")
     for t in fl:
         if t.get("symbol") == sym and t.get("direction") == d:
             reasons.append(f"duplicate position: {sym} already tracked in that direction")
@@ -206,8 +213,6 @@ def validate_open(state, p, now=None, lim=None):
 
     # --- stop-loss validity ----------------------------------------------
     entry, sl = p.get("entry"), p.get("sl")
-    if d not in (-1, 1):
-        reasons.append("direction must be BUY (1) or SELL (-1)")
     if not _finite_number(entry) or entry <= 0:
         reasons.append("invalid entry price")
     if not _finite_number(sl) or sl <= 0:
@@ -225,13 +230,14 @@ def validate_open(state, p, now=None, lim=None):
 
     # --- reward bounds ----------------------------------------------------
     tp_r = p.get("tp")
-    if not _finite_number(tp_r):
-        reasons.append("target missing or invalid")
-    elif not manual and (tp_r < lim["min_tp_r"] or tp_r > lim["max_tp_r"]):
-        reasons.append(
-            f"target {tp_r:.2f}R outside configured envelope "
-            f"{lim['min_tp_r']:.2f}-{lim['max_tp_r']:.2f}R"
-        )
+    if not manual:
+        if not _finite_number(tp_r):
+            reasons.append("target missing or invalid")
+        elif tp_r < lim["min_tp_r"] or tp_r > lim["max_tp_r"]:
+            reasons.append(
+                f"target {tp_r:.2f}R outside configured envelope "
+                f"{lim['min_tp_r']:.2f}-{lim['max_tp_r']:.2f}R"
+            )
 
     return (len(reasons) == 0, reasons)
 
