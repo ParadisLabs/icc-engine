@@ -74,8 +74,10 @@ class CTraderDemoAdapter:
 
     @staticmethod
     def authorization_url(client_id: str, redirect_uri: str, *, scope: str = "accounts") -> str:
-        if scope not in {"accounts", "trading"}:
-            raise CTraderConfigurationError("scope must be accounts or trading")
+        if scope != "accounts":
+            raise CTraderConfigurationError(
+                "ICC cTrader authorization is read-only in this release; accounts scope is required"
+            )
         if not client_id or not redirect_uri:
             raise CTraderConfigurationError("client_id and redirect_uri are required")
         query = urlencode({
