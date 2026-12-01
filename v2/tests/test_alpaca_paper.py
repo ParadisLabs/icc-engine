@@ -49,6 +49,8 @@ class AlpacaPaperTests(unittest.TestCase):
                 return FakeResponse({"symbol": "BTC/USD", "class": "crypto", "tradable": True})
             if path == "/v2/positions":
                 return FakeResponse([{"symbol": "AAPL", "qty": "5"}, {"symbol": "BTCUSD", "qty": "0.01"}])
+            if path.startswith("/v2/orders?") and request.get_method() == "GET":
+                return FakeResponse(self.open_orders)
             if path == "/v2/orders" and request.get_method() == "POST":
                 return FakeResponse({"id": "paper-order-123", "status": "accepted"})
             return FakeResponse([])
@@ -126,6 +128,28 @@ class AlpacaPaperTests(unittest.TestCase):
                     asset_type="equity", max_notional_usd=600,
                     client_order_id="icc-paper-short", human_approved=True,
                 )
+
+    def test_open_sell_orders_reserve_existing_long_quantity(self):
+        self.open_orders = [{
+            "symbol": "AAPL", "side": "sell", "qty": "4", "filled_qty": "1",
+        }]
+        with patch.dict(os.environ, {"ICC_ALPACA_PAPER_EXECUTION_ENABLED": "true"}):
+            with self.assertRaisesRegex(AlpacaPaperError, "unreserved existing long"):
+                self.adapter.submit_limit_order(
+                    symbol="AAPL", qty="2.01", side="sell", limit_price="100",
+                    asset_type="equity", max_notional_usd="201",
+                    client_order_id="icc-paper-aapl-reserved-too-large",
+                    human_approved=True,
+                )
+            self.assertFalse(any(c["method"] == "POST" for c in self.calls))
+            result = self.adapter.submit_limit_order(
+                symbol="AAPL", qty="2", side="sell", limit_price="100",
+                asset_type="equity", max_notional_usd="200",
+                client_order_id="icc-paper-aapl-reserved-safe",
+                human_approved=True,
+            )
+        self.assertEqual(result["id"], "paper-order-123")
+        self.assertTrue(any(c["url"].endswith("/v2/orders?status=open&limit=100") for c in self.calls))
 
     def test_crypto_uses_crypto_time_in_force_and_encoded_symbol(self):
         with patch.dict(os.environ, {"ICC_ALPACA_PAPER_EXECUTION_ENABLED": "true"}):
