@@ -864,7 +864,39 @@ def handle_ack(con, state, data):
         tg_send(f"🏁 {close_focus(con, state, None, sym)} | Open trades: {len(state.get('focus_list', []))}/2")
 
 def handle_command(con, state, txt):
-    if txt.startswith("/taken"):
+    command = txt.split(maxsplit=1)[0].split("@")[0].lower() if txt.strip() else ""
+    if command == "/kill":
+        state["kill_switch"] = True
+        tg_send("🛑 ICC RISK KILL SWITCH ACTIVE — new automated entries are blocked. Existing tracked positions continue to be managed.")
+    elif command == "/resume":
+        state["kill_switch"] = False
+        active = risk.kill_active(state)
+        if active:
+            tg_send(f"⚠️ ICC remains locked: {active}. Remove the kill file before resuming.")
+        else:
+            tg_send("⚠️ ICC kill switch cleared. Daily-loss, loss-streak, feed-quality and position limits still apply. No position was opened.")
+    elif command == "/risk":
+        lim = risk.limits()
+        kill = risk.kill_active(state)
+        stop = risk.triage(state, lim=lim)
+        try:
+            opens = int(state.get("day_opens", 0) or 0)
+        except (TypeError, ValueError):
+            opens = -1
+        open_positions = len(state.get("focus_list", []) or [])
+        locks = [value for value in (kill, stop) if value]
+        if opens < 0 or opens >= lim["max_opens_day"]:
+            locks.append("daily open cap reached or state invalid")
+        if open_positions >= lim["max_concurrent"]:
+            locks.append("concurrent-position cap reached")
+        status = "LOCKED" if locks else "eligible for a new setup (not an execution)"
+        tg_send(
+            f"🛡 ICC RISK STATUS: {status}\n"
+            f"Daily PnL: {state.get('daily_r', 0)}R | Loss streak: {state.get('loss_streak', 0)}\n"
+            f"Open positions: {open_positions}/{lim['max_concurrent']} | Engine opens today: {opens}/{lim['max_opens_day']}\n"
+            + ("Locks: " + "; ".join(locks) if locks else "No active entry lock.")
+        )
+    elif txt.startswith("/taken"):
         parts = txt.split()
         if len(parts) >= 6:
             sym = parts[1].upper()
