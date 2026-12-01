@@ -15,8 +15,9 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ENGINE_DIR = os.path.join(os.path.dirname(HERE), "engine")
+sys.path.insert(0, ENGINE_DIR)
 
-from engine import engine
+import engine  # noqa: E402
 
 
 def pending_setup(**over):
