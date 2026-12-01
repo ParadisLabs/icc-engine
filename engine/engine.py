@@ -57,6 +57,12 @@ def tg_send(text, buttons=None):
         print("[tg] send failed:", e)
 
 def tg_get_updates(offset):
+    # OpsHub owns the bot webhook and routes button/command events centrally.
+    # Polling the same bot with getUpdates conflicts with an active webhook (409).
+    # Enable polling explicitly only for a standalone, non-webhook deployment.
+    polling_enabled = os.environ.get("TELEGRAM_POLLING_ENABLED", "false").strip().lower()
+    if polling_enabled not in ("1", "true", "yes", "on"):
+        return []
     tok = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
     if tok.lower().startswith("bot"):
         tok = tok[3:].strip()
