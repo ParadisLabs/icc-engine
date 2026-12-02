@@ -2,17 +2,13 @@
 
 ## Bot-token separation
 
-OpsHub receives Telegram updates through a registered webhook. The legacy ICC engine uses Telegram long polling (`getUpdates`). Telegram does not allow a bot token to use a webhook and `getUpdates` polling at the same time.
+OpsHub is the sole inbound Telegram webhook owner for the shared bot. The current ICC scheduled workflow sets `TELEGRAM_POLLING_ENABLED=false`; the engine sends outbound notifications but does not call `getUpdates`. This avoids Telegram's webhook/polling conflict and keeps commands and callbacks on the OpsHub control plane.
 
-Use a dedicated ICC bot token in the `TELEGRAM_BOT_TOKEN` GitHub secret. Do not reuse OpsHub's `HUB_TELEGRAM_BOT_TOKEN`. The engine can still send messages through a webhook-configured token, but it cannot reliably receive commands through polling.
+The ICC workflow uses `TELEGRAM_BOT_TOKEN` only for outbound messages. It sends its research/status events to the canonical OpsHub Worker using `HUB_URL` and `HUB_WEBHOOK_SECRET`. Do not enable polling or register a second webhook for the same bot while OpsHub owns it. Never paste bot tokens into chat or commit them to the repository.
 
 ## Inbound command authorization
 
-- `TELEGRAM_CHAT_ID` is required and acts as the inbound chat allowlist.
-- For a private chat, the chat ID is the owner's user ID and is sufficient.
-- For a group/supergroup, also configure `TELEGRAM_ALLOWED_USER_ID`; without it, inbound commands and callbacks from the group are ignored.
-- The bot advances its update offset even when an unauthorized update is ignored, so it will not replay rejected messages later.
-- Never paste bot tokens into chat or commit them to the repository.
+Inbound commands and callbacks are authorized by the OpsHub webhook/control plane. `TELEGRAM_CHAT_ID` and `TELEGRAM_ALLOWED_USER_ID` remain relevant to the legacy standalone polling mode only; that mode is disabled in the current GitHub Actions workflow. If standalone mode is ever deliberately restored, a private chat must match the configured chat ID, and a group/supergroup also requires an explicit `TELEGRAM_ALLOWED_USER_ID` allowlist. Unauthorized updates are ignored and their offsets advanced.
 
 ## Risk commands
 
@@ -27,6 +23,8 @@ Manual position tracking is deliberately allowed while automated entry gates are
 
 ## Scheduled engine state
 
-The legacy scheduled scan remains behind the repository variable `ENGINE_ENABLED=true`. It is not enabled by this code change. When enabled, the workflow runs the offline test suite and validates the scan summary before committing state.
+The main workflow `.github/workflows/engine.yml` currently runs on a 10-minute schedule, manual dispatch, and OpsHub repository dispatch. It does not reference `ENGINE_ENABLED` or `ICC_SCAN_ENABLED`; the old `ENGINE_ENABLED=true` note was stale and neither variable is required by the current workflow. The scheduled scan runs the offline test suite and a fail-closed market-data health check before continuing to pressure analysis, OpsHub sync, or memory commits. A scan with zero usable symbols fails closed; do not weaken that gate or substitute fabricated market data.
+
+The legacy scan is research/alerting and state management only; it does not place broker orders. ICC V2 execution remains a separate research/demo boundary and must stay disabled or paper/demo-only unless separately authorized and reviewed.
 
 The one-time historical backfill is separate and manual-only. Its workflow requires the operator to type `BACKFILL` and writes to `data/memory.db`; it must not be run as part of routine deployment.
