@@ -84,7 +84,7 @@ class TestSchedulingContract(unittest.TestCase):
         self.assertNotIn("vars.ICC_SCAN_ENABLED", text)
         self.assertNotIn("vars.ENGINE_ENABLED", text)
         scan_section = text.split("  scan:", 1)[1]
-        self.assertNotIn("\\n    if:", scan_section, "the scan job must not be gated by a removed repository variable")
+        self.assertNotIn("\n    if:", scan_section, "the scan job must not be gated by a removed repository variable")
 
 
 class TestSanity(unittest.TestCase):
