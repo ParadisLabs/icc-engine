@@ -46,8 +46,8 @@ def _ttl_for(interval):
     return _DAILY_TTL if interval == "1d" else _INTRADAY_TTL
 
 
-def _http(url, timeout=12, tries=2):
-    """GET helper with UA header + retry. Returns decoded text."""
+def _http(url, timeout=12, tries=1):
+    """GET helper with a bounded request count. Returns decoded text."""
     last = None
     for i in range(tries):
         try:
@@ -62,6 +62,8 @@ def _http(url, timeout=12, tries=2):
 
 # ---------------------------------------------------------------- stats (registry.ts port)
 _stats = {}
+_YAHOO_COOLDOWN_SECONDS = 60
+_YAHOO_COOLDOWN_UNTIL = 0.0
 
 
 def _tracked(name, fn):
@@ -95,20 +97,33 @@ def with_fallback(attempts):
 
 # ---------------------------------------------------------------- Yahoo (primary)
 def yahoo_history(code, interval, rng):
-    """query1/query2 rotation with 429 backoff — both hosts mirror the same API."""
+    """Yahoo chart fallback with a process-wide cooldown after HTTP 429.
+
+    query1/query2 mirror the same API. A 429 from one host is therefore treated
+    as a provider-wide rate limit instead of multiplying requests across both
+    hosts and every symbol in the same scan.
+    """
+    global _YAHOO_COOLDOWN_UNTIL
+    if time.time() < _YAHOO_COOLDOWN_UNTIL:
+        raise RuntimeError("yahoo: rate-limit cooldown active after HTTP 429")
+
     last = None
+    payload = None
     for host in ("query1", "query2"):
         url = (f"https://{host}.finance.yahoo.com/v8/finance/chart/{code}"
                f"?interval={interval}&range={rng}")
         try:
-            j = json.loads(_http(url, tries=2))
+            payload = _http(url, tries=1)
             break
         except Exception as e:  # noqa: BLE001
             last = e
             if "429" in str(e):
-                time.sleep(3.0)  # polite backoff before the other host
-    else:
-        raise last  # both hosts failed
+                _YAHOO_COOLDOWN_UNTIL = time.time() + _YAHOO_COOLDOWN_SECONDS
+                break
+    if payload is None:
+        raise last or RuntimeError("yahoo: no response")
+
+    j = json.loads(payload)
     res = j["chart"]["result"][0]
     q = res["indicators"]["quote"][0]
     out = []
@@ -166,7 +181,7 @@ def binance_history(yahoo_code, interval, rng):
         raise RuntimeError(f"binance: unsupported interval {interval}")
     # range → limit
     limit = {"5d": 200, "1mo": 300, "3mo": 220, "6mo": 180}.get(rng, 300)
-    url = f"https://api.binance.com/api/v3/klines?symbol={pair}&interval={bi}&limit={limit}"
+    url = f"https://data-api.binance.vision/api/v3/klines?symbol={pair}&interval={bi}&limit={limit}"
     rows = json.loads(_http(url))
     out = []
     for r in rows:
@@ -207,12 +222,14 @@ def fred_vix():
 _YAHOO_CODE_TO_BINANCE = ("BTC-USD", "ETH-USD")
 
 
-def fetch_candles(code, interval, rng, tries=3):
+def fetch_candles(code, interval, rng, tries=1):
     """Old fetch_chart contract: (code, interval, range) → candles, newest last.
 
     Fallback chain per OpenTerminal's registry.withFallback():
-      intraday: Yahoo only (Stooq has no intraday, Binance only for crypto)
+      intraday: Yahoo → Binance(crypto)
       daily:    Yahoo → Binance(crypto) → Stooq
+    Yahoo retries are deliberately bounded; after a 429, query1/query2 are
+    treated as one rate-limited provider for the remainder of this process.
     """
     key = f"{code}|{interval}|{rng}"
     ttl = _ttl_for(interval)
@@ -223,9 +240,11 @@ def fetch_candles(code, interval, rng, tries=3):
 
     last = None
     order = [("yahoo", lambda: yahoo_history(code, interval, rng))]
+    if any(s in code.upper() for s in _YAHOO_CODE_TO_BINANCE):
+        # The official Binance data-only mirror supports both intraday and daily
+        # klines. It is market data only; no account or order endpoints are used.
+        order.append(("binance", lambda: binance_history(code, interval, rng)))
     if interval == "1d":
-        if any(s in code.upper() for s in _YAHOO_CODE_TO_BINANCE):
-            order.append(("binance", lambda: binance_history(code, interval, rng)))
         order.append(("stooq", lambda: stooq_history(code)))
 
     for name, fn in order:
