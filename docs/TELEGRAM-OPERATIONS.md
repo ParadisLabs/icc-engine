@@ -25,6 +25,8 @@ Manual position tracking is deliberately allowed while automated entry gates are
 
 The main workflow `.github/workflows/engine.yml` currently runs on a 10-minute schedule, manual dispatch, and OpsHub repository dispatch. It does not reference `ENGINE_ENABLED` or `ICC_SCAN_ENABLED`; the old `ENGINE_ENABLED=true` note was stale and neither variable is required by the current workflow. The scheduled scan runs the offline test suite and a fail-closed market-data health check before continuing to pressure analysis, OpsHub sync, or memory commits. A scan with zero usable symbols fails closed; do not weaken that gate or substitute fabricated market data.
 
+When the existing `OANDA_PRACTICE_TOKEN` secret is available, the legacy scanner can fall back to the OANDA **practice** candle endpoint for XAUUSD (`XAU_USD`) and GBPUSD (`GBP_USD`) after Yahoo fails or rate-limits. This is a read-only `GET /v3/instruments/{instrument}/candles` request; no account, order or position endpoints are used. The scanner consumes OHLC only and never treats OANDA price-update counts as traded volume. If the secret is absent, rejected, or an instrument is unavailable, the provider chain continues and the market-data health gate remains fail-closed. No new token is created by this workflow.
+
 The legacy scan is research/alerting and state management only; it does not place broker orders. ICC V2 execution remains a separate research/demo boundary and must stay disabled or paper/demo-only unless separately authorized and reviewed.
 
 The one-time historical backfill is separate and manual-only. Its workflow requires the operator to type `BACKFILL` and writes to `data/memory.db`; it must not be run as part of routine deployment.
