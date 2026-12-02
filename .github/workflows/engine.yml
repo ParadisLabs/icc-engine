@@ -42,6 +42,8 @@ jobs:
           # Button presses recorded by OpsHub (POST /acks) are applied at scan start
           HUB_URL: https://opshub.landryparadis012.workers.dev
           HUB_WEBHOOK_SECRET: ${{ secrets.HUB_WEBHOOK_SECRET }}
+          # Optional existing practice token; read-only fallback for XAUUSD/GBPUSD.
+          OANDA_PRACTICE_TOKEN: ${{ secrets.OANDA_PRACTICE_TOKEN }}
 
       - name: Pressure scan (V3)
         run: python engine/pressure.py
