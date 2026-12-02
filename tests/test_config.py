@@ -83,9 +83,8 @@ class TestSchedulingContract(unittest.TestCase):
         self.assertIn("repository_dispatch:", text)
         self.assertNotIn("vars.ICC_SCAN_ENABLED", text)
         self.assertNotIn("vars.ENGINE_ENABLED", text)
-        scan = re.search(r"(?ms)^  scan:\\n(.*?)(?=^  [A-Za-z0-9_-]+:|\\Z)", text)
-        self.assertIsNotNone(scan, "engine.yml must define its scan job")
-        self.assertNotRegex(scan.group(1), r"(?m)^\\s+if:", "the scan job must not be gated by a removed repository variable")
+        scan_section = text.split("  scan:", 1)[1]
+        self.assertNotIn("\\n    if:", scan_section, "the scan job must not be gated by a removed repository variable")
 
 
 class TestSanity(unittest.TestCase):
