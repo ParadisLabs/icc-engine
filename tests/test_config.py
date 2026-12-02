@@ -75,6 +75,17 @@ class TestSchedulingContract(unittest.TestCase):
             f"CADENCE_MIN={config.CADENCE_MIN} but the workflow runs every {m.group(1)} min",
         )
 
+    def test_scan_is_scheduled_without_legacy_enable_variables(self):
+        with open(WORKFLOW_PATH, encoding="utf-8") as fh:
+            text = fh.read()
+        self.assertIn("cron: \"*/10 * * * *\"", text)
+        self.assertIn("workflow_dispatch:", text)
+        self.assertIn("repository_dispatch:", text)
+        self.assertNotIn("vars.ICC_SCAN_ENABLED", text)
+        self.assertNotIn("vars.ENGINE_ENABLED", text)
+        scan_section = text.split("  scan:", 1)[1]
+        self.assertNotIn("\n    if:", scan_section, "the scan job must not be gated by a removed repository variable")
+
 
 class TestSanity(unittest.TestCase):
     def test_target_envelope_is_ordered(self):
