@@ -75,6 +75,14 @@ class TestSchedulingContract(unittest.TestCase):
             f"CADENCE_MIN={config.CADENCE_MIN} but the workflow runs every {m.group(1)} min",
         )
 
+    def test_scan_job_is_manual_or_opshub_dispatch_only(self):
+        with open(WORKFLOW_PATH, encoding="utf-8") as fh:
+            text = fh.read()
+        self.assertIn("schedule:", text, "the schedule trigger may remain declared for observability")
+        self.assertIn("if: github.event_name == 'workflow_dispatch' || github.event_name == 'repository_dispatch'", text)
+        self.assertNotIn("vars.ICC_SCAN_ENABLED", text)
+        self.assertNotIn("vars.ENGINE_ENABLED", text)
+
 
 class TestSanity(unittest.TestCase):
     def test_target_envelope_is_ordered(self):
