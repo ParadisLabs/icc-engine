@@ -118,7 +118,7 @@ def mom_band(m):
     return 0 if m < 35 else (1 if m < 65 else 2)
 
 # ---------------- data ----------------
-def fetch_chart(code, interval, rng, tries=3):
+def fetch_chart(code, interval, rng, tries=1):
     """OpenTerminal-style provider chain: Yahoo → Binance(crypto) → Stooq,
     with TTL cache and per-provider health stats (see data_layer.py).
 
