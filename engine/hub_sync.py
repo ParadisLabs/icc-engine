@@ -199,9 +199,28 @@ def requeue_signal_events(conn):
     refresh, never as a second signal.
     """
     ensure_outbox(conn)
-    cur = conn.execute("UPDATE outbox SET sent = 0 WHERE sent = 1 AND type LIKE 'signal.%'")
+    rows = conn.execute(
+        "SELECT event_id, type, payload FROM outbox WHERE type LIKE 'signal.%'"
+    ).fetchall()
+    n = 0
+    for event_id, ev_type, payload in rows:
+        try:
+            p = json.loads(payload)
+        except Exception:
+            continue
+        changed = False
+        # Rows written before the payload carried its own type were discarded by
+        # the hub even though it answered 200, so repair them on the way out.
+        if p.get("type") != ev_type:
+            p["type"] = ev_type
+            changed = True
+        conn.execute(
+            "UPDATE outbox SET payload = ?, sent = 0 WHERE event_id = ?",
+            (json.dumps(p), event_id),
+        )
+        n += 1
+        _ = changed
     conn.commit()
-    n = cur.rowcount if cur.rowcount and cur.rowcount > 0 else 0
     print(f"hub_sync: re-queued {n} previously sent signal event(s)")
     return n
 
