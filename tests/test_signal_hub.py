@@ -152,17 +152,28 @@ class SignalOutboxTests(unittest.TestCase):
             urllib.request.urlopen = original
         self.assertEqual(status, 200)
         self.assertTrue(captured["ua"].startswith("ICC-Engine/"), captured["ua"])
-    def test_requeue_marks_only_previously_sent_signal_events(self):
+    def test_requeue_repairs_and_offers_only_signal_events(self):
+        import json
+
         import hub_sync
 
-        self.con.execute("INSERT INTO outbox (event_id,type,payload,created_at,sent) VALUES ('s1','signal.emitted','{}','',1)")
-        self.con.execute("INSERT INTO outbox (event_id,type,payload,created_at,sent) VALUES ('t1','trade.opened','{}','',1)")
-        self.con.execute("INSERT INTO outbox (event_id,type,payload,created_at,sent) VALUES ('s2','signal.updated','{}','',0)")
+        self.con.execute("INSERT INTO outbox (event_id,type,payload,created_at,sent) VALUES ('s1','signal.emitted','{\"symbol\": \"BTC\"}','',1)")
+        self.con.execute("INSERT INTO outbox (event_id,type,payload,created_at,sent) VALUES ('t1','trade.opened','{\"type\": \"trade.opened\"}','',1)")
+        self.con.execute("INSERT INTO outbox (event_id,type,payload,created_at,sent) VALUES ('s2','signal.updated','{\"type\": \"signal.updated\"}','',0)")
         self.con.commit()
 
-        self.assertEqual(hub_sync.requeue_signal_events(self.con), 1)
-        rows = dict(self.con.execute("SELECT event_id, sent FROM outbox").fetchall())
-        self.assertEqual(rows, {"s1": 0, "t1": 1, "s2": 0})
+        self.assertEqual(hub_sync.requeue_signal_events(self.con), 2)
+        sent = dict(self.con.execute("SELECT event_id, sent FROM outbox").fetchall())
+        self.assertEqual(sent, {"s1": 0, "t1": 1, "s2": 0}, "trade events keep their state")
+        repaired = json.loads(dict(self.con.execute("SELECT event_id, payload FROM outbox").fetchall())["s1"])
+        self.assertEqual(repaired["type"], "signal.emitted", "a payload written without its type is repaired")
+
+    def test_emitted_payload_carries_its_type(self):
+        import json
+
+        hub_emit.emit_signal(self.con, setup(), "pending", "HIST+CURRENT")
+        payload = json.loads(self.con.execute("SELECT payload FROM outbox").fetchone()[0])
+        self.assertEqual(payload["type"], "signal.emitted", "the hub routes on this field")
 
     def test_trade_events_keep_working(self):
         f = {"symbol": "XAUUSD", "direction": 1, "opened_ts": 1700000000,

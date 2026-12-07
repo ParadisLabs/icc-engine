@@ -33,6 +33,11 @@ def _write(con, event_id, ev_type, payload):
         p = dict(payload)
         p["schema_version"] = 1
         p.setdefault("source", "engine")
+        # The hub routes an event by its type, so the type has to be inside the
+        # body — the outbox column never leaves this process. Without this the
+        # hub answered 200 {"stored": false, "reason": "no event_id/type"} and
+        # every event was silently discarded.
+        p["type"] = ev_type
         p["event_id"] = event_id
         p.setdefault("occurred_at", int(time.time()))
         con.execute(
