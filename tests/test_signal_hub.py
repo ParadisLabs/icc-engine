@@ -106,6 +106,26 @@ class SignalOutboxTests(unittest.TestCase):
         self.assertEqual(self.con.execute("SELECT status FROM signals").fetchone()[0], "opened")
         self.assertEqual(len(outbox(self.con)), 2)
 
+    def test_backfill_queues_recent_ledger_rows_once(self):
+        import hub_sync
+        now = int(time.time())
+        self.con.execute(engine.SIGNALS_DDL)
+        for i, (status, age) in enumerate([("pending", 3600), ("opened", 86400), ("pending", 40 * 86400)]):
+            self.con.execute(
+                "INSERT INTO signals(signal_id,symbol,direction,tf,entry,sl,tp_r,tier,quality,"
+                "momentum,session,regime,status,reason,created_at,updated_at) "
+                "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (f"XAUUSD|1|265{i}.00000|{now - age}", "XAUUSD", 1, "15m", 2650.0 + i, 2645.0,
+                 1.5, "TAKE", 80.0, 70.0, "LDN", 1, status, "HIST+CURRENT", now - age, now - age),
+            )
+        self.con.commit()
+
+        self.assertEqual(hub_sync.backfill_signals(self.con), 2, "rows older than the window stay out")
+        self.assertEqual(len(outbox(self.con)), 2)
+        # A second run must not duplicate or resend the same ledger rows.
+        self.assertEqual(hub_sync.backfill_signals(self.con), 0)
+        self.assertEqual(len(outbox(self.con)), 2)
+
     def test_trade_events_keep_working(self):
         f = {"symbol": "XAUUSD", "direction": 1, "opened_ts": 1700000000,
              "entry": 2650.0, "sl": 2645.0, "tier": "TAKE", "mfe": 1.2, "mae": -0.3,
