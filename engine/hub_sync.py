@@ -189,6 +189,23 @@ def send(payload_json):
         return resp.status
 
 
+def requeue_signal_events(conn):
+    """Re-offer signal events the outbox already marked as sent.
+
+    Needed exactly when the hub origin changes: the old host answered 200, so
+    those rows are marked sent and would never be offered again. Re-queueing is
+    explicit (HUB_RESEND_SIGNALS=1), bounded to signal events, and safe to
+    repeat: the hub keeps one row per signal id and treats a repeat as a
+    refresh, never as a second signal.
+    """
+    ensure_outbox(conn)
+    cur = conn.execute("UPDATE outbox SET sent = 0 WHERE sent = 1 AND type LIKE 'signal.%'")
+    conn.commit()
+    n = cur.rowcount if cur.rowcount and cur.rowcount > 0 else 0
+    print(f"hub_sync: re-queued {n} previously sent signal event(s)")
+    return n
+
+
 def main():
     if not HUB_URL or not SECRET:
         print("hub_sync: HUB_URL / HUB_WEBHOOK_SECRET not set, skipping")
@@ -210,6 +227,12 @@ def main():
                 print(f"hub_sync: queued {n} signal(s) from the ledger")
         except Exception as e:
             print(f"hub_sync: signal backfill skipped: {e}")
+
+        if os.environ.get("HUB_RESEND_SIGNALS") == "1":
+            try:
+                requeue_signal_events(conn)
+            except Exception as e:
+                print(f"hub_sync: signal re-queue skipped: {e}")
 
         rows = pending_events(conn)
         if not rows:

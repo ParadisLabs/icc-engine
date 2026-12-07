@@ -152,6 +152,17 @@ class SignalOutboxTests(unittest.TestCase):
             urllib.request.urlopen = original
         self.assertEqual(status, 200)
         self.assertTrue(captured["ua"].startswith("ICC-Engine/"), captured["ua"])
+    def test_requeue_marks_only_previously_sent_signal_events(self):
+        import hub_sync
+
+        self.con.execute("INSERT INTO outbox (event_id,type,payload,created_at,sent) VALUES ('s1','signal.emitted','{}','',1)")
+        self.con.execute("INSERT INTO outbox (event_id,type,payload,created_at,sent) VALUES ('t1','trade.opened','{}','',1)")
+        self.con.execute("INSERT INTO outbox (event_id,type,payload,created_at,sent) VALUES ('s2','signal.updated','{}','',0)")
+        self.con.commit()
+
+        self.assertEqual(hub_sync.requeue_signal_events(self.con), 1)
+        rows = dict(self.con.execute("SELECT event_id, sent FROM outbox").fetchall())
+        self.assertEqual(rows, {"s1": 0, "t1": 1, "s2": 0})
 
     def test_trade_events_keep_working(self):
         f = {"symbol": "XAUUSD", "direction": 1, "opened_ts": 1700000000,

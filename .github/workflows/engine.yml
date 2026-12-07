@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: "*/10 * * * *"
   workflow_dispatch:
+    inputs:
+      resend_signals:
+        description: Re-queue signal events already marked sent (only after the hub origin changes); set to 1 to enable
+        required: false
+        default: "0"
   # OpsHub triggers this repo with a repository_dispatch (type: icc.run).
   repository_dispatch:
     types: [icc.run, opshub.run]
@@ -56,6 +61,9 @@ jobs:
         env:
           HUB_URL: https://opshub.landryparadis012.workers.dev
           HUB_WEBHOOK_SECRET: ${{ secrets.HUB_WEBHOOK_SECRET }}
+          # Only set to 1 after the hub origin changes: events the old host
+          # already acknowledged are otherwise never offered again.
+          HUB_RESEND_SIGNALS: ${{ github.event.inputs.resend_signals }}
 
       - name: Commit memory
         run: |
