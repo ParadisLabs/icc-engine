@@ -84,6 +84,50 @@ def insert_event(conn, ev_type, payload):
     print(f"[hub] diff queued {ev_type} for {p['trade_id']}")
 
 
+def backfill_signals(conn, days=14, limit=25):
+    """Queue recent signal-ledger rows the outbox never carried.
+
+    Older runs wrote the ledger and Telegram but predate the hub emit, so their
+    setups would otherwise never reach the dashboard. Bounded on purpose: only
+    the last `days` days, at most `limit` rows, and only rows whose exact event
+    id is absent — so a run can never resend an already-delivered signal and an
+    old row cannot keep coming back after the outbox prunes it.
+    """
+    try:
+        from hub_emit import emit_signal, signal_key
+    except Exception as e:
+        print(f"hub_sync: signal backfill unavailable: {e}")
+        return 0
+    cutoff = int(time.time() - days * 86400)
+    try:
+        rows = conn.execute(
+            "SELECT symbol,direction,tf,entry,sl,tp_r,tier,quality,momentum,session,"
+            "regime,status,reason,created_at FROM signals "
+            "WHERE created_at >= ? ORDER BY created_at DESC LIMIT ?",
+            (cutoff, limit),
+        ).fetchall()
+    except Exception as e:
+        print(f"hub_sync: no signal ledger to backfill: {e}")
+        return 0
+
+    queued = 0
+    for (symbol, direction, tf, entry, sl, tp_r, tier, quality, momentum,
+         session, regime, status, reason, created_at) in rows:
+        p = {"symbol": symbol, "direction": direction, "tf": tf, "entry": entry,
+             "sl": sl, "tp": tp_r, "tier": tier, "quality": quality,
+             "momentum": momentum, "session": session, "regime": regime,
+             "created_at": created_at}
+        event_id = f"sig-{signal_key(p)}-{status}-{int(created_at or 0)}"
+        try:
+            if conn.execute("SELECT 1 FROM outbox WHERE event_id = ?", (event_id,)).fetchone():
+                continue
+        except Exception:
+            pass
+        if emit_signal(conn, p, status, reason or "backfill"):
+            queued += 1
+    return queued
+
+
 def diff_focus(conn):
     """Compare current focus_list with the stored snapshot; emit opens/closes."""
     row = conn.execute("SELECT v FROM kv WHERE k='state'").fetchone()
@@ -154,6 +198,12 @@ def main():
             diff_focus(conn)
         except Exception as e:
             print(f"hub_sync: diff skipped: {e}")
+        try:
+            n = backfill_signals(conn)
+            if n:
+                print(f"hub_sync: queued {n} signal(s) from the ledger")
+        except Exception as e:
+            print(f"hub_sync: signal backfill skipped: {e}")
 
         rows = pending_events(conn)
         if not rows:
