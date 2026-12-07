@@ -799,6 +799,9 @@ def hub_acks(op, payload=None):
         req = urllib.request.Request(
             url + "/acks", data=body, method="POST",
             headers={"Content-Type": "application/json",
+                     # Same edge rule as hub_sync: the default Python agent is
+                     # rejected with 403 before the signature is checked.
+                     "User-Agent": "ICC-Engine/1.1 (+https://github.com/ParadisLabs/icc-engine)",
                      "x-hub-signature-256": "sha256=" + mac.hexdigest()})
         with urllib.request.urlopen(req, timeout=15) as r:
             return json.loads(r.read().decode())

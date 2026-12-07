@@ -126,6 +126,33 @@ class SignalOutboxTests(unittest.TestCase):
         self.assertEqual(hub_sync.backfill_signals(self.con), 0)
         self.assertEqual(len(outbox(self.con)), 2)
 
+    def test_hub_sync_identifies_itself(self):
+        """The hub's edge rejects the default Python agent with 403 before the
+        signature is checked, which silently dropped every sync."""
+        import hub_sync
+        import urllib.request
+        captured = {}
+
+        class FakeResp:
+            status = 200
+            def __enter__(self):
+                return self
+            def __exit__(self, *a):
+                return False
+
+        def fake_urlopen(req, timeout=15):
+            captured["ua"] = req.get_header("User-agent")
+            return FakeResp()
+
+        original = urllib.request.urlopen
+        urllib.request.urlopen = fake_urlopen
+        try:
+            status = hub_sync.send('{"type":"signal.emitted"}')
+        finally:
+            urllib.request.urlopen = original
+        self.assertEqual(status, 200)
+        self.assertTrue(captured["ua"].startswith("ICC-Engine/"), captured["ua"])
+
     def test_trade_events_keep_working(self):
         f = {"symbol": "XAUUSD", "direction": 1, "opened_ts": 1700000000,
              "entry": 2650.0, "sl": 2645.0, "tier": "TAKE", "mfe": 1.2, "mae": -0.3,
