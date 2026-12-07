@@ -1,0 +1,120 @@
+"""Phase 6A: the setup Telegram already received must also reach OpsHub.
+
+The engine's signal ledger is local SQLite on an ephemeral runner, so without
+this outbox the dashboard has no durable copy of a signal. These tests pin the
+contract: one queued event per setup+status, no duplicates under re-emit, no
+crash when the hub is unreachable, and no price invented on the way out.
+"""
+
+import os
+import sqlite3
+import sys
+import time
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "engine"))
+
+import engine  # noqa: E402
+import hub_emit  # noqa: E402
+
+
+def setup(**over):
+    now = int(time.time())
+    p = {
+        "symbol": "XAUUSD", "tf": "15m", "direction": 1, "tier": "TAKE",
+        "entry": 2650.0, "sl": 2645.0, "tp": 1.5,
+        "quality": 82.0, "momentum": 71.0, "session": "LDN", "regime": 1,
+        "created_at": now, "bar_ts": now - 300, "reason": "HIST+CURRENT",
+    }
+    p.update(over)
+    return p
+
+
+def outbox(con):
+    return con.execute("SELECT event_id, type, payload FROM outbox ORDER BY rowid").fetchall()
+
+
+class SignalOutboxTests(unittest.TestCase):
+    def setUp(self):
+        self.con = sqlite3.connect(":memory:")
+        self.con.execute(
+            """CREATE TABLE IF NOT EXISTS outbox(
+                event_id TEXT PRIMARY KEY, type TEXT, payload TEXT,
+                created_at TEXT, sent INTEGER DEFAULT 0)"""
+        )
+
+    def tearDown(self):
+        self.con.close()
+
+    def test_pending_signal_is_queued_for_the_hub(self):
+        p = setup()
+        self.assertTrue(hub_emit.emit_signal(self.con, p, "pending", "HIST+CURRENT"))
+        rows = outbox(self.con)
+        self.assertEqual(len(rows), 1)
+        event_id, ev_type, payload = rows[0]
+        self.assertEqual(ev_type, "signal.emitted")
+        self.assertEqual(event_id, f"sig-{engine.signal_id(p)}-pending-{p['created_at']}")
+        import json
+        body = json.loads(payload)
+        self.assertEqual(body["symbol"], "XAUUSD")
+        self.assertEqual(body["side"], "BUY")
+        self.assertEqual(body["entry"], 2650.0)
+        self.assertEqual(body["sl"], 2645.0)
+        self.assertEqual(body["tp_r"], 1.5)
+        self.assertIsNone(body["tp"], "tp in engine state is an R multiple, not a price")
+        self.assertEqual(body["status"], "pending")
+        self.assertEqual(body["source"], "icc-engine")
+        self.assertEqual(body["signal_id"], engine.signal_id(p))
+
+    def test_status_transitions_queue_once_each(self):
+        p = setup()
+        hub_emit.emit_signal(self.con, p, "pending", "HIST+CURRENT")
+        hub_emit.emit_signal(self.con, p, "opened", "tier=TAKE")
+        hub_emit.emit_signal(self.con, p, "closed", "+1.20R managed")
+        rows = outbox(self.con)
+        self.assertEqual(len(rows), 3)
+        self.assertEqual([r[1] for r in rows],
+                         ["signal.emitted", "signal.updated", "signal.updated"])
+
+    def test_re_emitting_the_same_status_is_idempotent(self):
+        p = setup()
+        hub_emit.emit_signal(self.con, p, "pending", "first")
+        hub_emit.emit_signal(self.con, p, "pending", "second")
+        rows = outbox(self.con)
+        self.assertEqual(len(rows), 1, "a repeated scan must not duplicate the signal")
+
+    def test_emit_never_raises_for_bad_input(self):
+        self.assertFalse(hub_emit.emit_signal(self.con, None, "pending"))
+        # Missing entry/sl: the payload is still written defensively rather than
+        # crashing the scan, and the hub's own validation rejects it.
+        self.assertTrue(hub_emit.emit_signal(self.con, {"symbol": "XAUUSD", "direction": 1}, "pending"))
+
+    def test_engine_record_signal_writes_both_ledgers(self):
+        self.con.execute(engine.SIGNALS_DDL)
+        p = setup()
+        engine.record_signal(self.con, p, "pending", "HIST+CURRENT")
+        sig = self.con.execute("SELECT status FROM signals").fetchall()
+        self.assertEqual(sig, [("pending",)])
+        rows = outbox(self.con)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0][1], "signal.emitted")
+
+        engine.record_signal(self.con, p, "opened", "tier=TAKE")
+        self.assertEqual(self.con.execute("SELECT status FROM signals").fetchone()[0], "opened")
+        self.assertEqual(len(outbox(self.con)), 2)
+
+    def test_trade_events_keep_working(self):
+        f = {"symbol": "XAUUSD", "direction": 1, "opened_ts": 1700000000,
+             "entry": 2650.0, "sl": 2645.0, "tier": "TAKE", "mfe": 1.2, "mae": -0.3,
+             "peak_r": 1.4}
+        hub_emit.emit_opened(self.con, f)
+        hub_emit.emit_closed(self.con, f, 1.2, {"peak_r": 1.4})
+        rows = outbox(self.con)
+        self.assertEqual([r[1] for r in rows], ["trade.opened", "trade.closed"])
+
+
+if __name__ == "__main__":
+    unittest.main()
