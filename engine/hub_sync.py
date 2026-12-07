@@ -12,6 +12,7 @@ import time
 import urllib.request
 
 DB_PATH = os.path.join("data", "memory.db")
+UA = "ICC-Engine/1.1 (+https://github.com/ParadisLabs/icc-engine)"
 HUB_URL = os.environ.get("HUB_URL", "https://opshub.landryparadis012.workers.dev").rstrip("/")
 SECRET = os.environ.get("HUB_WEBHOOK_SECRET", "")
 
@@ -176,6 +177,11 @@ def send(payload_json):
         method="POST",
         headers={
             "Content-Type": "application/json",
+            # The hub sits behind an edge rule that rejects the default
+            # "Python-urllib" agent with 403 before the signature is checked,
+            # so every send identified itself. Without this the whole sync
+            # silently never arrived.
+            "User-Agent": UA,
             "x-hub-signature-256": "sha256=" + mac.hexdigest(),
         },
     )
