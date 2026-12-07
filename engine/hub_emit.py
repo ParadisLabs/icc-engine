@@ -1,5 +1,9 @@
-"""hub_emit — write trade lifecycle events into the engine outbox.
-Used by engine.py close_focus. Never raises into engine logic."""
+"""hub_emit — write trade and signal events into the engine outbox.
+
+Used by engine.py (close_focus, record_signal). Nothing here raises into engine
+logic: if the outbox write fails, the Telegram alert and the engine scan still
+complete, and hub_sync retries the row on the next run.
+"""
 
 import json
 import time
@@ -9,7 +13,17 @@ def focus_trade_id(f):
     return f"{f.get('symbol', '?')}|{f.get('direction', 0)}|{f.get('opened_ts', 0)}"
 
 
-def _insert(con, ev_type, payload):
+def signal_key(p):
+    """Mirror engine.signal_id so the hub stores one row per setup.
+
+    Kept as a local copy because engine.py imports this module lazily (a
+    module-level import would be circular).
+    """
+    return (f"{p.get('symbol')}|{p.get('direction')}|{float(p.get('entry') or 0):.5f}"
+            f"|{int(p.get('created_at') or 0)}")
+
+
+def _write(con, event_id, ev_type, payload):
     try:
         con.execute(
             """CREATE TABLE IF NOT EXISTS outbox(
@@ -18,18 +32,26 @@ def _insert(con, ev_type, payload):
         )
         p = dict(payload)
         p["schema_version"] = 1
-        p["source"] = "engine"
-        p["event_id"] = f"eng-{p['trade_id']}-{ev_type}"
+        p.setdefault("source", "engine")
+        p["event_id"] = event_id
         p.setdefault("occurred_at", int(time.time()))
         con.execute(
             "INSERT OR REPLACE INTO outbox(event_id,type,payload,created_at,sent) VALUES(?,?,?,?,0)",
-            (p["event_id"], ev_type, json.dumps(p),
+            (event_id, ev_type, json.dumps(p),
              time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())),
         )
         con.commit()
-        print(f"[hub] queued {ev_type} for {p['trade_id']}")
+        return True
     except Exception as e:
         print(f"[hub] emit {ev_type} failed: {e}")
+        return False
+
+
+def _insert(con, ev_type, payload):
+    p = dict(payload)
+    p["source"] = "engine"
+    if _write(con, f"eng-{p['trade_id']}-{ev_type}", ev_type, p):
+        print(f"[hub] queued {ev_type} for {p['trade_id']}")
 
 
 def emit_opened(con, f):
@@ -44,6 +66,53 @@ def emit_opened(con, f):
         "occurred_at": int(f.get("opened_ts") or time.time()),
     }
     _insert(con, "trade.opened", p)
+
+
+def emit_signal(con, p, status, reason=""):
+    """Queue the setup itself for the dashboard (Phase 6A).
+
+    Telegram already carries the alert; this is the second delivery leg, so the
+    same signal is visible and auditable in OpsHub. One row per setup+status, so
+    a repeated scan cannot duplicate it, and a failed send is simply retried by
+    hub_sync from the durable outbox.
+    """
+    if not p:
+        return False
+    try:
+        risk = abs(float(p.get("entry") or 0) - float(p.get("sl") or 0))
+        tp_r = p.get("tp")
+        payload = {
+            "signal_id": signal_key(p),
+            "symbol": str(p.get("symbol") or "").upper(),
+            "direction": int(p.get("direction") or 0),
+            "side": "BUY" if int(p.get("direction") or 0) == 1 else "SELL",
+            "tf": str(p.get("tf") or ""),
+            "entry": float(p.get("entry") or 0),
+            "sl": float(p.get("sl") or 0),
+            # `tp` in engine state is a multiple of risk, not a price. Only the
+            # multiple is sent; the hub derives the price from entry/sl so no
+            # number is invented on the way.
+            "tp": None,
+            "tp_r": float(tp_r) if tp_r is not None and risk > 0 and abs(float(tp_r)) < 50 else None,
+            "tier": str(p.get("tier") or ""),
+            "quality": float(p.get("quality") or 0),
+            "momentum": float(p.get("momentum") or 0),
+            "session": str(p.get("session") or ""),
+            "regime": int(p.get("regime") or 0),
+            "status": str(status),
+            "reason": str(reason or "")[:400],
+            "created_at": int(p.get("created_at") or time.time()),
+            "bar_ts": p.get("bar_ts"),
+            "source": "icc-engine",
+        }
+        ev_type = "signal.emitted" if str(status) == "pending" else "signal.updated"
+        ok = _write(con, f"sig-{payload['signal_id']}-{status}-{int(p.get('created_at') or 0)}", ev_type, payload)
+        if ok:
+            print(f"[hub] queued {ev_type} {payload['symbol']} {status}")
+        return ok
+    except Exception as e:
+        print(f"[hub] signal emit failed: {e}")
+        return False
 
 
 def emit_closed(con, f, r, path=None):

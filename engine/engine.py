@@ -437,6 +437,15 @@ def record_signal(con, p, status, reason=""):
              int(p.get("created_at") or now), now),
         )
         con.commit()
+        # Second delivery leg (Phase 6A): the same setup the Telegram alert just
+        # carried is queued for OpsHub. Telegram is sent independently, so a
+        # failure here can never suppress the alert, and hub_sync retries the
+        # row from the durable outbox on the next scan.
+        try:
+            import hub_emit
+            hub_emit.emit_signal(con, p, status, reason)
+        except Exception as e:
+            print(f"[hub] signal emit failed: {e}")
     except Exception as e:
         print(f"[risk] signal record failed: {e}")
 
