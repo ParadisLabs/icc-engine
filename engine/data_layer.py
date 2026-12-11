@@ -85,8 +85,18 @@ def _load_disk_cache():
             if now - fetched_at > _ttl_for(interval):
                 continue
             candles = [tuple(float(x) for x in row) for row in entry["c"]]
-            if candles:
-                _cache[key] = (fetched_at, candles)
+            if not candles:
+                continue
+            # A recently written cache entry can still hold bars that the
+            # provider itself served late (a closed market, a partial feed).
+            # Replaying those wastes the scan: the firewall rejects them as
+            # stale and the symbol is lost although a fresh request could have
+            # worked. Expire the entry instead.
+            step = _INTERVAL_SECONDS.get(interval, 900)
+            max_age = 3 * 86400 if interval == "1d" else max(step * 3, 600)
+            if now - float(candles[-1][0]) > max_age:
+                continue
+            _cache[key] = (fetched_at, candles)
         except Exception:  # noqa: BLE001 — skip one malformed entry, keep the rest
             continue
 
