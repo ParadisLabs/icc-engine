@@ -118,6 +118,11 @@ def mom_band(m):
     return 0 if m < 35 else (1 if m < 65 else 2)
 
 # ---------------- data ----------------
+# Last classified state per provider code + timeframe. Reporting only; the
+# firewall in risk.validate_bars still decides what may be traded.
+SERIES_QUALITY = {}
+
+
 def fetch_chart(code, interval, rng, tries=1):
     """OpenTerminal-style provider chain: Yahoo → Binance(crypto) → Stooq,
     with TTL cache and per-provider health stats (see data_layer.py).
@@ -136,7 +141,15 @@ def fetch_chart(code, interval, rng, tries=1):
         print(f"[data] {code} {interval}: dropped {len(dropped)} bad bar(s) ({dropped[0]})")
     if fatal:
         print(f"[risk] {code} {interval} feed REJECTED: {'; '.join(fatal)}")
+        SERIES_QUALITY[f"{code}|{interval}"] = {
+            "state": "missing", "bars": 0, "error": "; ".join(fatal)[:300],
+        }
         return []
+    quality = data_layer.classify_series(clean, interval)
+    SERIES_QUALITY[f"{code}|{interval}"] = quality
+    if quality.get("state") != "valid":
+        print(f"[data] {code} {interval}: {quality.get('state')} "
+              f"(age {quality.get('age_s')}s, gaps {quality.get('gaps')}, bars {quality.get('bars')})")
     return clean
 
 def tf_state(bars):
@@ -1081,6 +1094,12 @@ def main():
     st = data_layer.provider_stats()
     if st:
         print("[data] provider health:", json.dumps(st))
+    if SERIES_QUALITY:
+        states = {}
+        for q in SERIES_QUALITY.values():
+            key = str(q.get("state") or "unknown")
+            states[key] = states.get(key, 0) + 1
+        print("[data] quality:", json.dumps({"counts": states, "series": SERIES_QUALITY}))
     print("[icc] scan complete")
 
 if __name__ == "__main__":

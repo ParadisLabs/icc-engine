@@ -49,6 +49,9 @@ jobs:
           HUB_WEBHOOK_SECRET: ${{ secrets.HUB_WEBHOOK_SECRET }}
           # Optional existing practice token; read-only fallback for XAUUSD/GBPUSD.
           OANDA_PRACTICE_TOKEN: ${{ secrets.OANDA_PRACTICE_TOKEN }}
+          # Optional keyed fallback for gold, GBPUSD and BTC when Yahoo is rate
+          # limited. Absent key = provider skipped, never a fake candle.
+          TWELVEDATA_API_KEY: ${{ secrets.TWELVEDATA_API_KEY }}
 
       - name: Pressure scan (V3)
         run: python engine/pressure.py

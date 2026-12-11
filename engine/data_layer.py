@@ -19,7 +19,7 @@ import json
 import math
 import os
 import random
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlencode
 import threading
@@ -54,7 +54,7 @@ _DAILY_TTL = 21600
 _CACHE_FILE = Path(__file__).resolve().parent.parent / "data" / "cache" / "candles.json"
 _DISK_MAX_KEYS = 240
 _disk_loaded = False
-_MIN_REQUEST_GAP_S = 0.35
+_MIN_REQUEST_GAP_S = 1.2
 _last_request_at = 0.0
 
 
@@ -108,11 +108,16 @@ def _save_disk_cache():
 
 
 def _polite_gap():
-    """Keep consecutive provider requests apart instead of bursting them."""
+    """Keep consecutive provider requests apart instead of bursting them.
+
+    Yahoo rate-limits the shared GitHub runner IPs by request rate, not by
+    symbol. A longer gap with jitter costs a few seconds per scan and is the
+    difference between one 429 poisoning every later symbol and a full scan.
+    """
     global _last_request_at
     wait = _MIN_REQUEST_GAP_S - (time.time() - _last_request_at)
     if wait > 0:
-        time.sleep(wait)
+        time.sleep(wait + random.uniform(0.0, 0.35))
     _last_request_at = time.time()
 
 
@@ -132,21 +137,30 @@ def _http(url, timeout=12, tries=1):
 
 # ---------------------------------------------------------------- stats (registry.ts port)
 _stats = {}
-_YAHOO_COOLDOWN_SECONDS = 60
+# Yahoo's limiter usually clears within seconds. A shorter cooldown with the
+# bounded wait in fetch_candles lets the same scan recover instead of losing
+# every remaining symbol to one burst.
+_YAHOO_COOLDOWN_SECONDS = 20
 _YAHOO_COOLDOWN_UNTIL = 0.0
 
 
 def _tracked(name, fn):
-    s = _stats.setdefault(name, {"ok": 0, "failed": 0, "lastLatencyMs": None, "lastError": None})
+    s = _stats.setdefault(name, {
+        "ok": 0, "failed": 0, "lastLatencyMs": None, "lastError": None,
+        "lastOkAt": None, "consecutiveFailures": 0,
+    })
     t0 = time.time()
     try:
         out = fn()
         s["ok"] += 1
         s["lastLatencyMs"] = int((time.time() - t0) * 1000)
+        s["lastOkAt"] = int(time.time())
+        s["consecutiveFailures"] = 0
         return out
     except Exception as e:
         s["failed"] += 1
         s["lastError"] = str(e)[:300]
+        s["consecutiveFailures"] += 1
         raise
 
 
@@ -380,6 +394,115 @@ def coingecko_history(yahoo_code, interval, rng):
     return out
 
 
+# ---------------------------------------------------------------- Twelve Data (optional key)
+# A second keyed source for the non-crypto symbols Yahoo rate-limits. It is
+# optional: when TWELVEDATA_API_KEY is absent every request fails closed and
+# the provider chain moves on. Free tier is 8 requests/minute and 800/day, so
+# it is never used for every symbol in one scan (see fetch_candles).
+_TWELVEDATA_SYMBOLS = {
+    "GC=F": "XAU/USD",
+    "GBPUSD=X": "GBP/USD",
+    "BTC-USD": "BTC/USD",
+}
+_TWELVEDATA_INTERVALS = {"15m": "15min", "60m": "1h", "1h": "1h", "1d": "1day"}
+_TWELVEDATA_MAX_CALLS_PER_SCAN = 4
+_TWELVEDATA_CALLS = 0
+_TWELVEDATA_AUTH_FAILED = False
+
+
+def twelvedata_history(yahoo_code, interval, rng):
+    """Read OHLC from Twelve Data for the mapped symbols only."""
+    global _TWELVEDATA_CALLS, _TWELVEDATA_AUTH_FAILED
+    symbol = _TWELVEDATA_SYMBOLS.get(yahoo_code)
+    if not symbol:
+        raise RuntimeError("twelvedata: symbol is not mapped")
+    key = os.environ.get("TWELVEDATA_API_KEY", "").strip()
+    if not key:
+        raise RuntimeError("twelvedata: API key is not configured")
+    if _TWELVEDATA_AUTH_FAILED:
+        raise RuntimeError("twelvedata: API key was rejected; disabled for this scan")
+    if _TWELVEDATA_CALLS >= _TWELVEDATA_MAX_CALLS_PER_SCAN:
+        raise RuntimeError("twelvedata: per-scan request budget reached")
+    tf = _TWELVEDATA_INTERVALS.get(interval)
+    if not tf:
+        raise RuntimeError(f"twelvedata: unsupported interval {interval}")
+    params = urlencode({
+        "symbol": symbol, "interval": tf, "outputsize": 300,
+        "timezone": "UTC", "apikey": key,
+    })
+    payload = json.loads(_http(f"https://api.twelvedata.com/time_series?{params}", timeout=12))
+    if isinstance(payload, dict) and payload.get("status") == "error":
+        message = str(payload.get("message") or "error")
+        if "api_key" in message.lower() or "apikey" in message.lower() or payload.get("code") == 401:
+            _TWELVEDATA_AUTH_FAILED = True
+        raise RuntimeError(f"twelvedata: {message[:120]}")
+    rows = payload.get("values") if isinstance(payload, dict) else None
+    if not rows:
+        raise RuntimeError(f"twelvedata: no candles for {symbol}")
+    _TWELVEDATA_CALLS += 1
+    out = []
+    # The API returns newest first; the engine needs newest last.
+    for row in reversed(rows):
+        try:
+            stamp = datetime.strptime(str(row["datetime"]), "%Y-%m-%d %H:%M:%S")
+            ts = stamp.replace(tzinfo=timezone.utc).timestamp()
+            o, h, l, c = (float(row[k]) for k in ("open", "high", "low", "close"))
+        except (KeyError, TypeError, ValueError):
+            continue
+        if not (l <= min(o, c) <= max(o, c) <= h):
+            continue
+        out.append((ts, o, h, l, c))
+    if not out:
+        raise RuntimeError(f"twelvedata: no usable candles for {symbol}")
+    return out
+
+
+# ---------------------------------------------------------------- data quality
+_INTERVAL_SECONDS = {"15m": 900, "60m": 3600, "1h": 3600, "1d": 86400}
+
+
+def classify_series(bars, interval, now=None, daily_max_age_s=3 * 86400):
+    """Name the state of one candle series: valid, delayed, stale or missing.
+
+    This is reporting only. The decision firewall (risk.validate_bars) still
+    fails closed; nothing here can turn a stale series into a usable one.
+    """
+    now = time.time() if now is None else now
+    step = _INTERVAL_SECONDS.get(str(interval), 900)
+    if not bars:
+        return {"state": "missing", "bars": 0, "error": "no candles returned"}
+    try:
+        last_ts = float(bars[-1][0])
+    except (TypeError, ValueError, IndexError):
+        return {"state": "missing", "bars": len(bars), "error": "last bar has no timestamp"}
+    age = max(0.0, now - last_ts)
+    max_age = daily_max_age_s if str(interval) == "1d" else max(step * 3, 600)
+    gaps = 0
+    prev = None
+    for bar in bars:
+        try:
+            ts = float(bar[0])
+        except (TypeError, ValueError, IndexError):
+            continue
+        if prev is not None and ts - prev > step * 2.5:
+            gaps += 1
+        prev = ts
+    if age > max_age:
+        state = "stale"
+    elif age > step * 1.5:
+        state = "delayed"
+    else:
+        state = "valid"
+    return {
+        "state": state,
+        "bars": len(bars),
+        "age_s": int(age),
+        "last_bar_at": int(last_ts),
+        "expected_interval_s": step,
+        "gaps": gaps,
+    }
+
+
 # ---------------------------------------------------------------- FRED (VIX / yields, keyless)
 def fred_series(series_id, last_n=60):
     """Port of OpenTerminal fred.ts — public CSV, no API key."""
@@ -442,6 +565,17 @@ def fetch_candles(code, interval, rng, tries=1):
         order.append(("coingecko", lambda: coingecko_history(code, interval, rng)))
     if interval == "1d":
         order.append(("stooq", lambda: stooq_history(code)))
+    # Keyed research fallback, only when the operator configured it. It sits
+    # last so the free keyless sources are tried first.
+    if code in _TWELVEDATA_SYMBOLS and os.environ.get("TWELVEDATA_API_KEY", "").strip():
+        order.append(("twelvedata", lambda: twelvedata_history(code, interval, rng)))
+
+    # A Yahoo cooldown that is about to expire is worth waiting out once: the
+    # remaining symbols in this scan then still get a chance at fresh bars.
+    global _YAHOO_COOLDOWN_UNTIL
+    remaining = _YAHOO_COOLDOWN_UNTIL - time.time()
+    if 0 < remaining <= 8:
+        time.sleep(remaining + 0.5)
 
     for name, fn in order:
         for attempt in range(tries):

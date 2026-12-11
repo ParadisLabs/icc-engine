@@ -24,6 +24,7 @@ from pathlib import Path
 
 SUMMARY = re.compile(r"\[icc\] analysed (\d+)/(\d+) symbols")
 PROVIDERS = re.compile(r"\[data\] provider health: (\{.*\})")
+QUALITY = re.compile(r"\[data\] quality: (\{.*\})")
 FAILED_SYMBOL = re.compile(r"\[data\] \S+ (?:15m|60m|1d) failed on all providers: (.*)")
 # One temporarily stale market (for example, a US index outside its session)
 # should not kill an otherwise healthy scan. But a scan with less than 80%
@@ -66,6 +67,17 @@ def provider_health(text):
         return {}
 
 
+def series_quality(text):
+    """Per-series data-quality report the engine logs, or an empty map."""
+    match = QUALITY.search(text)
+    if not match:
+        return {}
+    try:
+        return json.loads(match.group(1))
+    except ValueError:
+        return {}
+
+
 def upstream_unavailable(text):
     """True only when every recorded symbol failure is a provider condition."""
     failures = [m.group(1).strip() for m in FAILED_SYMBOL.finditer(text)]
@@ -94,7 +106,7 @@ def assess_counts(counts):
     return True, f"ICC health gate: PASS — all {total}/{total} symbols usable"
 
 
-def write_status(state, message, counts, providers):
+def write_status(state, message, counts, providers, quality=None):
     """Best-effort status file for operators and OpsHub."""
     try:
         analysed, total = counts if counts else (0, 0)
@@ -109,6 +121,7 @@ def write_status(state, message, counts, providers):
                     "coverage": round(analysed / total, 3) if total else 0.0,
                     "min_coverage": MIN_COVERAGE,
                     "providers": providers,
+                    "quality": quality or {},
                     "checked_at": int(time.time()),
                 },
                 indent=2,
@@ -129,11 +142,12 @@ def main(path):
     counts = analysed_counts(text)
     ok, message = assess_counts(counts)
     providers = provider_health(text)
+    quality = series_quality(text)
     if ok:
         if counts and counts[0] < counts[1]:
             print("::warning::" + message)
         print(message)
-        write_status("pass" if counts[0] == counts[1] else "degraded", message, counts, providers)
+        write_status("pass" if counts[0] == counts[1] else "degraded", message, counts, providers, quality)
         return 0
     if counts and counts[0] >= 1 and upstream_unavailable(text):
         blocked = (
@@ -144,11 +158,11 @@ def main(path):
         )
         print("::warning::" + blocked)
         print(blocked)
-        write_status("blocked", blocked, counts, providers)
+        write_status("blocked", blocked, counts, providers, quality)
         return 0
     print("::error::" + message)
     print(message)
-    write_status("fail", message, counts, providers)
+    write_status("fail", message, counts, providers, quality)
     return 1
 
 
