@@ -9,9 +9,9 @@
     "yahoo": {
       "ok": 18,
       "failed": 0,
-      "lastLatencyMs": 68,
+      "lastLatencyMs": 189,
       "lastError": null
     }
   },
-  "checked_at": 1797000815
+  "checked_at": 1797002610
 }
