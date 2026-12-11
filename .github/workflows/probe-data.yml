@@ -1,0 +1,32 @@
+name: Probe free market-data endpoints
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Probe keyless endpoints from a GitHub runner
+        run: |
+          set +e
+          UA='Mozilla/5.0 (X11; Linux x86_64; rv:141.0) Gecko/20100101 Firefox/141.0'
+          probe() {
+            code=$(curl -sS -m 15 -o /tmp/body -w '%{http_code}' -H "User-Agent: $UA" "$1")
+            echo "--- $2 :: HTTP $code :: $(head -c 110 /tmp/body | tr '\n' ' ')"
+          }
+          probe 'https://query1.finance.yahoo.com/v8/finance/chart/%5EGSPC?interval=1d&range=5d' 'yahoo query1'
+          probe 'https://query2.finance.yahoo.com/v8/finance/chart/%5EGSPC?interval=1d&range=5d' 'yahoo query2'
+          probe 'https://stooq.com/q/d/l/?s=%5Egspc&i=d' 'stooq.com'
+          probe 'https://stooq.pl/q/d/l/?s=%5Egspc&i=d' 'stooq.pl'
+          probe 'https://api.coingecko.com/api/v3/coins/bitcoin/ohlc?vs_currency=usd&days=7' 'coingecko'
+          probe 'https://api.frankfurter.dev/v1/latest?base=USD&symbols=EUR' 'frankfurter'
+          probe 'https://api.twelvedata.com/time_series?symbol=SPY&interval=1day&outputsize=5&apikey=demo' 'twelvedata demo'
+          probe 'https://www.alphavantage.co/query?function=TIME_SERIES_DAILY&symbol=IBM&apikey=demo' 'alphavantage demo'
+          probe 'https://api.nasdaq.com/api/quote/SPY/chart?assetclass=etf' 'nasdaq'
+          probe 'https://query1.finance.yahoo.com/v7/finance/quote?symbols=%5EGSPC' 'yahoo v7 quote'
+          probe 'https://api.stlouisfed.org' 'fred host'
+          probe 'https://fred.stlouisfed.org/graph/fredgraph.csv?id=SP500' 'fred csv'
+          probe 'https://www.wsj.com/market-data/quotes/index/SPX/historical-prices/download?MOD=mw_quote&startDate=12/01/2026&endDate=12/11/2026' 'wsj csv'

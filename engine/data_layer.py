@@ -20,6 +20,7 @@ import math
 import os
 import random
 from datetime import datetime
+from pathlib import Path
 from urllib.parse import urlencode
 import threading
 import time
@@ -45,9 +46,74 @@ _cache = {}
 _INTRADAY_TTL = 300
 _DAILY_TTL = 21600
 
+# A process-local cache dies with the GitHub runner, so every scheduled scan
+# re-fetched all 19 symbol/timeframe pairs from Yahoo and tripped its IP rate
+# limit. The same cache is mirrored to data/cache/candles.json, which the
+# "Commit memory" step already keeps in git, so a later scan reuses fresh data
+# instead of asking a provider that may still be cooling down.
+_CACHE_FILE = Path(__file__).resolve().parent.parent / "data" / "cache" / "candles.json"
+_DISK_MAX_KEYS = 240
+_disk_loaded = False
+_MIN_REQUEST_GAP_S = 0.35
+_last_request_at = 0.0
+
 
 def _ttl_for(interval):
     return _DAILY_TTL if interval == "1d" else _INTRADAY_TTL
+
+
+def _load_disk_cache():
+    """Read the on-disk key → (fetched_at, candles) map once per process."""
+    global _disk_loaded
+    if _disk_loaded:
+        return
+    _disk_loaded = True
+    try:
+        raw = json.loads(_CACHE_FILE.read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001 — a missing or broken cache is just a cold start
+        return
+    if not isinstance(raw, dict):
+        return
+    now = time.time()
+    for key, entry in raw.items():
+        try:
+            fetched_at = float(entry["t"])
+            if now - fetched_at > _DAILY_TTL:
+                continue
+            candles = [tuple(float(x) for x in row) for row in entry["c"]]
+            if candles:
+                _cache[key] = (fetched_at, candles)
+        except Exception:  # noqa: BLE001 — skip one malformed entry, keep the rest
+            continue
+
+
+def _save_disk_cache():
+    """Best-effort mirror of the freshest entries. Never blocks a scan."""
+    try:
+        now = time.time()
+        fresh = {k: v for k, v in _cache.items() if now - v[0] <= _DAILY_TTL}
+        if len(fresh) > _DISK_MAX_KEYS:
+            keep = sorted(fresh.items(), key=lambda kv: kv[1][0], reverse=True)[:_DISK_MAX_KEYS]
+            fresh = dict(keep)
+        payload = {
+            key: {"t": round(value[0], 3), "c": [list(row) for row in value[1]]}
+            for key, value in fresh.items()
+        }
+        _CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
+        tmp = _CACHE_FILE.with_suffix(".tmp")
+        tmp.write_text(json.dumps(payload, separators=(",", ":")), encoding="utf-8")
+        tmp.replace(_CACHE_FILE)
+    except Exception:  # noqa: BLE001 — a cache write must never fail a scan
+        pass
+
+
+def _polite_gap():
+    """Keep consecutive provider requests apart instead of bursting them."""
+    global _last_request_at
+    wait = _MIN_REQUEST_GAP_S - (time.time() - _last_request_at)
+    if wait > 0:
+        time.sleep(wait)
+    _last_request_at = time.time()
 
 
 def _http(url, timeout=12, tries=1):
@@ -142,11 +208,20 @@ def yahoo_history(code, interval, rng):
 
 
 # ---------------------------------------------------------------- OANDA practice (read-only fallback)
-# Only the two most useful FX/metal research instruments are mapped here.
-# This adapter uses the practice host and candle GET endpoint only; it never
-# reads accounts or calls order/position endpoints. OANDA's volume field is
-# intentionally ignored because it counts price updates, not traded volume.
-_OANDA_SYMBOLS = {"GC=F": "XAU_USD", "GBPUSD=X": "GBP_USD"}
+# Every non-crypto symbol the engine watches is mapped to its OANDA CFD code.
+# Yahoo rate-limits the shared GitHub runner IPs, so without this mapping a
+# scheduled scan could only ever analyse BTC and the 80% coverage gate failed on
+# every run. This adapter uses the practice host and the candle GET endpoint
+# only; it never reads accounts or calls order/position endpoints. OANDA's
+# volume field is intentionally ignored because it counts price updates, not
+# traded volume.
+_OANDA_SYMBOLS = {
+    "GC=F": "XAU_USD",
+    "GBPUSD=X": "GBP_USD",
+    "^DJI": "US30_USD",
+    "NQ=F": "NAS100_USD",
+    "CL=F": "WTICO_USD",
+}
 _OANDA_GRANULARITIES = {"15m": "M15", "60m": "H1", "1h": "H1", "1d": "D"}
 _OANDA_COOLDOWN_SECONDS = 300
 _OANDA_COOLDOWN_UNTIL = 0.0
@@ -278,6 +353,33 @@ def binance_history(yahoo_code, interval, rng):
     return out
 
 
+# ---------------------------------------------------------------- CoinGecko (second crypto source)
+_COINGECKO_IDS = {"BTC-USD": "bitcoin", "ETH-USD": "ethereum"}
+
+
+def coingecko_history(yahoo_code, interval, rng):
+    """Keyless public OHLC for the two mapped coins.
+
+    The endpoint returns 4-hour candles for the requested window, which keeps a
+    research fallback available when Binance blocks a runner's region and Yahoo
+    has rate-limited its IP. No key, no account.
+    """
+    coin = _COINGECKO_IDS.get(yahoo_code.upper())
+    if not coin:
+        raise RuntimeError("coingecko: symbol not mapped")
+    days = {"5d": 7, "1mo": 30, "3mo": 90, "6mo": 180}.get(rng, 90)
+    url = f"https://api.coingecko.com/api/v3/coins/{coin}/ohlc?vs_currency=usd&days={days}"
+    rows = json.loads(_http(url))
+    out = [
+        (r[0] / 1000.0, float(r[1]), float(r[2]), float(r[3]), float(r[4]))
+        for r in rows
+        if isinstance(r, list) and len(r) >= 5
+    ]
+    if not out:
+        raise RuntimeError("coingecko: empty")
+    return out
+
+
 # ---------------------------------------------------------------- FRED (VIX / yields, keyless)
 def fred_series(series_id, last_n=60):
     """Port of OpenTerminal fred.ts — public CSV, no API key."""
@@ -314,12 +416,16 @@ def fetch_candles(code, interval, rng, tries=1):
 
     Fallback chain per OpenTerminal's registry.withFallback():
       intraday: Yahoo → OANDA practice (XAUUSD/GBPUSD, if configured) → Binance(crypto)
-      daily:    Yahoo → OANDA practice → Binance(crypto) → Stooq
+                → CoinGecko(crypto)
+      daily:    Yahoo → OANDA practice → Binance(crypto) → CoinGecko(crypto) → Stooq
     Yahoo retries are deliberately bounded; after a 429, query1/query2 are
     treated as one rate-limited provider for the remainder of this process.
+    Fresh candles are also written to data/cache/candles.json, so a provider
+    that is in cooldown does not force a full re-fetch on the next scan.
     """
     key = f"{code}|{interval}|{rng}"
     ttl = _ttl_for(interval)
+    _load_disk_cache()
     with _lock:
         hit = _cache.get(key)
         if hit and time.time() - hit[0] < ttl:
@@ -333,15 +439,18 @@ def fetch_candles(code, interval, rng, tries=1):
         # The official Binance data-only mirror supports both intraday and daily
         # klines. It is market data only; no account or order endpoints are used.
         order.append(("binance", lambda: binance_history(code, interval, rng)))
+        order.append(("coingecko", lambda: coingecko_history(code, interval, rng)))
     if interval == "1d":
         order.append(("stooq", lambda: stooq_history(code)))
 
     for name, fn in order:
         for attempt in range(tries):
             try:
+                _polite_gap()
                 out = _tracked(name, fn)
                 with _lock:
                     _cache[key] = (time.time(), out)
+                _save_disk_cache()
                 return out
             except Exception as e:  # noqa: BLE001
                 last = e
