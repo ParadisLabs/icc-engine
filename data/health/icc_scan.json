@@ -1,40 +1,24 @@
 {
-  "state": "blocked",
-  "message": "ICC health gate: BLOCKED \u2014 upstream market data was unavailable for 5/6 symbols (rate limit, timeout or no credential). This is not a healthy scan; configure a read-only market-data source such as OANDA_PRACTICE_TOKEN.",
-  "analysed": 1,
+  "state": "degraded",
+  "message": "ICC health gate: DEGRADED \u2014 5/6 symbols usable (83%); at least 80% required",
+  "analysed": 5,
   "total": 6,
-  "coverage": 0.167,
+  "coverage": 0.833,
   "min_coverage": 0.8,
   "providers": {
     "yahoo": {
-      "ok": 0,
-      "failed": 18,
-      "lastLatencyMs": null,
-      "lastError": "http failed https://query1.finance.yahoo.com/v8/finance/chart/^VIX?interval=1d&range=1mo: HTTP Error 429: Too Many Requests",
-      "lastOkAt": null,
-      "consecutiveFailures": 18
-    },
-    "stooq": {
-      "ok": 0,
-      "failed": 6,
-      "lastLatencyMs": null,
-      "lastError": "stooq: bot challenge \u2014 provider blocks automated access",
-      "lastOkAt": null,
-      "consecutiveFailures": 6
-    },
-    "binance": {
-      "ok": 3,
+      "ok": 18,
       "failed": 0,
-      "lastLatencyMs": 825,
+      "lastLatencyMs": 178,
       "lastError": null,
-      "lastOkAt": 1797020149,
+      "lastOkAt": 1797021611,
       "consecutiveFailures": 0
     }
   },
   "quality": {
     "counts": {
       "missing": 1,
-      "valid": 3
+      "valid": 17
     },
     "series": {
       "GC=F|15m": {
@@ -42,31 +26,143 @@
         "bars": 0,
         "error": "fewer than 2 usable bars"
       },
+      "GC=F|60m": {
+        "state": "valid",
+        "bars": 474,
+        "age_s": 608,
+        "last_bar_at": 1797020980,
+        "expected_interval_s": 3600,
+        "gaps": 5
+      },
+      "GC=F|1d": {
+        "state": "valid",
+        "bars": 65,
+        "age_s": 56389,
+        "last_bar_at": 1796965200,
+        "expected_interval_s": 86400,
+        "gaps": 13
+      },
+      "GBPUSD=X|15m": {
+        "state": "valid",
+        "bars": 468,
+        "age_s": 44,
+        "last_bar_at": 1797021547,
+        "expected_interval_s": 900,
+        "gaps": 0
+      },
+      "GBPUSD=X|60m": {
+        "state": "valid",
+        "bars": 526,
+        "age_s": 45,
+        "last_bar_at": 1797021547,
+        "expected_interval_s": 3600,
+        "gaps": 4
+      },
+      "GBPUSD=X|1d": {
+        "state": "valid",
+        "bars": 62,
+        "age_s": 74394,
+        "last_bar_at": 1796947200,
+        "expected_interval_s": 86400,
+        "gaps": 13
+      },
+      "^DJI|15m": {
+        "state": "valid",
+        "bars": 130,
+        "age_s": 1,
+        "last_bar_at": 1797021595,
+        "expected_interval_s": 900,
+        "gaps": 4
+      },
+      "^DJI|60m": {
+        "state": "valid",
+        "bars": 146,
+        "age_s": 1,
+        "last_bar_at": 1797021597,
+        "expected_interval_s": 3600,
+        "gaps": 21
+      },
+      "^DJI|1d": {
+        "state": "valid",
+        "bars": 65,
+        "age_s": 22199,
+        "last_bar_at": 1796999400,
+        "expected_interval_s": 86400,
+        "gaps": 13
+      },
+      "NQ=F|15m": {
+        "state": "valid",
+        "bars": 431,
+        "age_s": 602,
+        "last_bar_at": 1797020999,
+        "expected_interval_s": 900,
+        "gaps": 4
+      },
+      "NQ=F|60m": {
+        "state": "valid",
+        "bars": 473,
+        "age_s": 601,
+        "last_bar_at": 1797021001,
+        "expected_interval_s": 3600,
+        "gaps": 5
+      },
+      "NQ=F|1d": {
+        "state": "valid",
+        "bars": 65,
+        "age_s": 56403,
+        "last_bar_at": 1796965200,
+        "expected_interval_s": 86400,
+        "gaps": 13
+      },
+      "CL=F|15m": {
+        "state": "valid",
+        "bars": 432,
+        "age_s": 604,
+        "last_bar_at": 1797021001,
+        "expected_interval_s": 900,
+        "gaps": 4
+      },
+      "CL=F|60m": {
+        "state": "valid",
+        "bars": 476,
+        "age_s": 605,
+        "last_bar_at": 1797021001,
+        "expected_interval_s": 3600,
+        "gaps": 5
+      },
+      "CL=F|1d": {
+        "state": "valid",
+        "bars": 65,
+        "age_s": 56407,
+        "last_bar_at": 1796965200,
+        "expected_interval_s": 86400,
+        "gaps": 13
+      },
       "BTC-USD|15m": {
         "state": "valid",
-        "bars": 200,
-        "age_s": 42,
-        "last_bar_at": 1797020100,
+        "bars": 468,
+        "age_s": 4,
+        "last_bar_at": 1797021605,
         "expected_interval_s": 900,
         "gaps": 0
       },
       "BTC-USD|60m": {
         "state": "valid",
-        "bars": 300,
-        "age_s": 946,
-        "last_bar_at": 1797019200,
+        "bars": 722,
+        "age_s": 5,
+        "last_bar_at": 1797021605,
         "expected_interval_s": 3600,
         "gaps": 0
       },
       "BTC-USD|1d": {
         "state": "valid",
-        "bars": 220,
-        "age_s": 72949,
+        "bars": 92,
+        "age_s": 74411,
         "last_bar_at": 1796947200,
         "expected_interval_s": 86400,
         "gaps": 0
       }
     }
   },
-  "checked_at": 1797020171
+  "checked_at": 1797021611
 }
