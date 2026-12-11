@@ -47,6 +47,38 @@ class ClassifySeriesTests(unittest.TestCase):
         self.assertEqual(result["gaps"], 1)
 
 
+class CachedSeriesFreshnessTests(unittest.TestCase):
+    """A 15m series cached hours ago must not be replayed as if it were fresh."""
+
+    def setUp(self):
+        data_layer._cache.clear()
+        data_layer._disk_loaded = False
+        self.path = data_layer._CACHE_FILE
+        self.backup = self.path.read_text() if self.path.exists() else None
+
+    def tearDown(self):
+        if self.backup is None:
+            try:
+                self.path.unlink()
+            except OSError:
+                pass
+        else:
+            self.path.write_text(self.backup)
+        data_layer._cache.clear()
+        data_layer._disk_loaded = False
+
+    def test_a_stale_intraday_entry_is_not_replayed(self):
+        now = time.time()
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.path.write_text(json.dumps({
+            "BTC-USD|15m|5d": {"t": now - 3600, "c": [[now - 7200, 1, 2, 0.5, 1.5]]},
+            "BTC-USD|1d|3mo": {"t": now - 3600, "c": [[now - 90000, 1, 2, 0.5, 1.5]]},
+        }))
+        data_layer._load_disk_cache()
+        self.assertNotIn("BTC-USD|15m|5d", data_layer._cache)
+        self.assertIn("BTC-USD|1d|3mo", data_layer._cache)
+
+
 class TwelveDataTests(unittest.TestCase):
     def setUp(self):
         data_layer._cache.clear()

@@ -46,6 +46,9 @@ UPSTREAM_MARKERS = (
     "network",
     "urlopen error",
     "provider down",
+    "bot challenge",
+    "challenge",
+    "no data",
 )
 
 
