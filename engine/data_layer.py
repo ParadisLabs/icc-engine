@@ -78,7 +78,11 @@ def _load_disk_cache():
     for key, entry in raw.items():
         try:
             fetched_at = float(entry["t"])
-            if now - fetched_at > _DAILY_TTL:
+            # Honour each series' own TTL. A six-hour-old 15m series is stale
+            # on arrival and the firewall would reject it, which used to lose
+            # a symbol that a fresh request could have served.
+            interval = key.split("|")[1] if "|" in key else "1d"
+            if now - fetched_at > _ttl_for(interval):
                 continue
             candles = [tuple(float(x) for x in row) for row in entry["c"]]
             if candles:
@@ -322,9 +326,16 @@ def _stooq_symbol(yahoo_code):
 
 
 def stooq_history(yahoo_code):
-    """Daily candles only — Stooq has no intraday free feed."""
+    """Daily candles only — Stooq has no intraday free feed.
+
+    Stooq now answers automated clients with a JavaScript proof-of-work
+    challenge instead of CSV. That is a provider block, not an empty market,
+    so it is named as such and the health gate can report BLOCKED.
+    """
     url = f"https://stooq.com/q/d/l/?s={_stooq_symbol(yahoo_code)}&i=d"
     text = _http(url)
+    if "__verify" in text or text.lstrip().startswith("<!DOCTYPE"):
+        raise RuntimeError("stooq: bot challenge — provider blocks automated access")
     rows = list(csv.reader(io.StringIO(text)))
     if len(rows) < 2 or not rows[0] or not rows[0][0].lower().startswith("date"):
         raise RuntimeError("stooq: no data")

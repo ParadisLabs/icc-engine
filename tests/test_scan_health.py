@@ -62,6 +62,13 @@ class UpstreamUnavailableTests(unittest.TestCase):
     def test_no_failures_means_nothing_to_excuse(self):
         self.assertFalse(upstream_unavailable("[icc] analysed 6/6 symbols"))
 
+    def test_stooq_bot_challenge_is_an_upstream_block(self):
+        text = (
+            "[data] GC=F 15m failed on all providers: all providers failed for GC=F 15m: "
+            "stooq: bot challenge — provider blocks automated access\n"
+        )
+        self.assertTrue(upstream_unavailable(text))
+
 
 if __name__ == "__main__":
     unittest.main()
