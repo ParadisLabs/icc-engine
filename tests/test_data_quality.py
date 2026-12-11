@@ -1,0 +1,133 @@
+"""Offline tests for data-quality reporting and the optional Twelve Data source."""
+import json
+import os
+import sys
+import time
+import unittest
+from unittest.mock import patch
+
+ENGINE_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "engine")
+sys.path.insert(0, ENGINE_DIR)
+
+import data_layer  # noqa: E402
+import scan_health  # noqa: E402
+
+
+class ClassifySeriesTests(unittest.TestCase):
+    def test_fresh_series_is_valid(self):
+        now = 1_800_000_000.0
+        bars = [(now - 900 * i, 1.0, 2.0, 0.5, 1.5) for i in range(5, 0, -1)]
+        result = data_layer.classify_series(bars, "15m", now=now)
+        self.assertEqual(result["state"], "valid")
+        self.assertEqual(result["bars"], 5)
+        self.assertEqual(result["expected_interval_s"], 900)
+
+    def test_old_last_bar_is_stale(self):
+        now = 1_800_000_000.0
+        bars = [(now - 9000, 1.0, 2.0, 0.5, 1.5), (now - 8000, 1.0, 2.0, 0.5, 1.5)]
+        result = data_layer.classify_series(bars, "15m", now=now)
+        self.assertEqual(result["state"], "stale")
+        self.assertGreater(result["age_s"], 3 * 900)
+
+    def test_slightly_late_series_is_delayed(self):
+        now = 1_800_000_000.0
+        bars = [(now - 1800, 1.0, 2.0, 0.5, 1.5)]
+        result = data_layer.classify_series(bars, "15m", now=now)
+        self.assertEqual(result["state"], "delayed")
+
+    def test_empty_series_is_missing(self):
+        result = data_layer.classify_series([], "15m")
+        self.assertEqual(result["state"], "missing")
+        self.assertEqual(result["bars"], 0)
+
+    def test_gap_is_counted(self):
+        now = 1_800_000_000.0
+        bars = [(now - 9000, 1, 2, 0.5, 1.5), (now - 900, 1, 2, 0.5, 1.5)]
+        result = data_layer.classify_series(bars, "15m", now=now)
+        self.assertEqual(result["gaps"], 1)
+
+
+class TwelveDataTests(unittest.TestCase):
+    def setUp(self):
+        data_layer._cache.clear()
+        data_layer._TWELVEDATA_CALLS = 0
+        data_layer._TWELVEDATA_AUTH_FAILED = False
+
+    def _payload(self, rows):
+        return json.dumps({"status": "ok", "values": rows})
+
+    def test_reads_candles_newest_last(self):
+        rows = [
+            {"datetime": "2026-12-11 10:00:00", "open": "2.0", "high": "3.0", "low": "1.5", "close": "2.5"},
+            {"datetime": "2026-12-11 09:45:00", "open": "1.0", "high": "2.2", "low": "0.9", "close": "2.0"},
+        ]
+        with patch.dict(os.environ, {"TWELVEDATA_API_KEY": "test-key"}):
+            with patch.object(data_layer, "_http", return_value=self._payload(rows)):
+                bars = data_layer.twelvedata_history("GC=F", "15m", "5d")
+        self.assertEqual(len(bars), 2)
+        # Newest last, and ordered in time.
+        self.assertEqual(bars[0][1:], (1.0, 2.2, 0.9, 2.0))
+        self.assertEqual(bars[1][1:], (2.0, 3.0, 1.5, 2.5))
+        self.assertLess(bars[0][0], bars[1][0])
+
+    def test_missing_key_fails_closed(self):
+        with patch.dict(os.environ, {"TWELVEDATA_API_KEY": ""}):
+            with self.assertRaisesRegex(RuntimeError, "not configured"):
+                data_layer.twelvedata_history("GC=F", "15m", "5d")
+
+    def test_unmapped_symbol_is_refused(self):
+        with patch.dict(os.environ, {"TWELVEDATA_API_KEY": "test-key"}):
+            with self.assertRaisesRegex(RuntimeError, "not mapped"):
+                data_layer.twelvedata_history("NQ=F", "15m", "5d")
+
+    def test_per_scan_budget_stops_the_fifth_call(self):
+        data_layer._TWELVEDATA_CALLS = data_layer._TWELVEDATA_MAX_CALLS_PER_SCAN
+        with patch.dict(os.environ, {"TWELVEDATA_API_KEY": "test-key"}):
+            with self.assertRaisesRegex(RuntimeError, "budget"):
+                data_layer.twelvedata_history("GC=F", "15m", "5d")
+
+    def test_provider_is_skipped_without_a_key(self):
+        with patch.dict(os.environ, {"TWELVEDATA_API_KEY": ""}):
+            with (
+                patch.object(data_layer, "yahoo_history", side_effect=RuntimeError("provider unavailable")),
+                patch.object(data_layer, "twelvedata_history") as twelve,
+            ):
+                with self.assertRaisesRegex(RuntimeError, "all providers failed"):
+                    data_layer.fetch_candles("GC=F", "15m", "5d", tries=1)
+        twelve.assert_not_called()
+
+    def test_provider_is_used_after_yahoo_failure_when_key_exists(self):
+        bars = [(time.time() - 900, 2000.0, 2005.0, 1995.0, 2002.0)]
+        with patch.dict(os.environ, {"TWELVEDATA_API_KEY": "test-key"}):
+            with (
+                patch.object(data_layer, "yahoo_history", side_effect=RuntimeError("HTTP 429")),
+                patch.object(data_layer, "twelvedata_history", return_value=bars) as twelve,
+            ):
+                result = data_layer.fetch_candles("GC=F", "15m", "5d", tries=1)
+        self.assertEqual(result, bars)
+        twelve.assert_called_once_with("GC=F", "15m", "5d")
+
+    def test_duplicate_timestamps_are_not_read_from_both_providers(self):
+        bars = [(1700000000.0, 1.0, 2.0, 0.5, 1.5)]
+        with (
+            patch.object(data_layer, "yahoo_history", return_value=bars),
+            patch.object(data_layer, "twelvedata_history") as twelve,
+        ):
+            data_layer.fetch_candles("BTC-USD", "15m", "5d", tries=1)
+        twelve.assert_not_called()
+
+
+class ScanHealthQualityTests(unittest.TestCase):
+    def test_quality_line_is_parsed(self):
+        text = (
+            "[data] quality: " + json.dumps({"counts": {"valid": 15, "stale": 1}}) + "\n"
+            "[icc] analysed 6/6 symbols\n"
+        )
+        self.assertEqual(scan_health.series_quality(text), {"counts": {"valid": 15, "stale": 1}})
+
+    def test_missing_quality_line_is_empty(self):
+        self.assertEqual(scan_health.series_quality("[icc] analysed 6/6 symbols"), {})
+
+
+if __name__ == "__main__":
+    unittest.main()
