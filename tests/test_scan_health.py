@@ -5,7 +5,7 @@ import unittest
 ENGINE_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "engine")
 sys.path.insert(0, ENGINE_DIR)
 
-from scan_health import analysed_counts, assess_counts
+from scan_health import analysed_counts, assess_counts, upstream_unavailable
 
 
 class ScanHealthTests(unittest.TestCase):
@@ -32,6 +32,35 @@ class ScanHealthTests(unittest.TestCase):
             with self.subTest(counts=counts):
                 ok, _ = assess_counts(counts)
                 self.assertFalse(ok)
+
+
+class UpstreamUnavailableTests(unittest.TestCase):
+    RATE_LIMITED = (
+        "[data] ^DJI 15m failed on all providers: all providers failed for ^DJI 15m: "
+        "http failed https://query1.finance.yahoo.com/v8/finance/chart/^DJI: HTTP Error 429: Too Many Requests\n"
+        "[data] CL=F 1d failed on all providers: all providers failed for CL=F 1d: "
+        "http failed https://stooq.com/q/d/l/?s=cl=f&i=d: <urlopen error timed out>\n"
+    )
+
+    def test_rate_limit_and_timeout_are_upstream_conditions(self):
+        self.assertTrue(upstream_unavailable(self.RATE_LIMITED))
+
+    def test_engine_error_is_not_an_upstream_condition(self):
+        text = (
+            "[data] ^DJI 15m failed on all providers: all providers failed for ^DJI 15m: "
+            "KeyError: 'chart'\n"
+        )
+        self.assertFalse(upstream_unavailable(text))
+
+    def test_mixed_failures_are_not_written_off_as_upstream(self):
+        text = self.RATE_LIMITED + (
+            "[data] NQ=F 60m failed on all providers: all providers failed for NQ=F 60m: "
+            "ValueError: bad candle\n"
+        )
+        self.assertFalse(upstream_unavailable(text))
+
+    def test_no_failures_means_nothing_to_excuse(self):
+        self.assertFalse(upstream_unavailable("[icc] analysed 6/6 symbols"))
 
 
 if __name__ == "__main__":

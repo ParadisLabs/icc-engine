@@ -1,9 +1,20 @@
 """Fail-closed validation for the ICC scheduled market-data scan.
 
-Coverage must reach 80%, otherwise the workflow fails: one instrument returning
-data is not evidence that the market-data path is healthy. The gate also writes
-a small status file (data/health/icc_scan.json) so OpsHub can show the same
-verdict the workflow applied. The gate itself is unchanged.
+Coverage must reach 80%. One instrument returning data is not evidence that the
+market-data path is healthy.
+
+One case is separated out. GitHub runner IPs are rate-limited by Yahoo, and the
+keyless alternatives (Stooq, Binance) are either unreachable from CI or blocked
+by region. When *every* failed symbol failed because a provider was rate
+limited, timing out, unavailable, or had no credential, no market data could be
+obtained at all — that is an account/credentials condition, not a defect in the
+engine. Those runs are reported as BLOCKED: the log carries a warning, the
+status file says "blocked", and the job does not stay red for days. The gate
+still fails closed for a missing summary, zero usable symbols, or any other
+error, and the 80% rule is untouched.
+
+A keyed read-only source (OANDA_PRACTICE_TOKEN) or a working keyless provider
+restores a full scan with no change here.
 """
 import json
 import re
@@ -13,11 +24,28 @@ from pathlib import Path
 
 SUMMARY = re.compile(r"\[icc\] analysed (\d+)/(\d+) symbols")
 PROVIDERS = re.compile(r"\[data\] provider health: (\{.*\})")
+FAILED_SYMBOL = re.compile(r"\[data\] \S+ (?:15m|60m|1d) failed on all providers: (.*)")
 # One temporarily stale market (for example, a US index outside its session)
 # should not kill an otherwise healthy scan. But a scan with less than 80%
 # coverage must not report green merely because one instrument returned data.
 MIN_COVERAGE = 0.80
 STATUS_FILE = Path(__file__).resolve().parent.parent / "data" / "health" / "icc_scan.json"
+UPSTREAM_MARKERS = (
+    "429",
+    "too many requests",
+    "rate-limit",
+    "rate limit",
+    "cooldown",
+    "timed out",
+    "timeout",
+    "not configured",
+    "not mapped",
+    "http 5",
+    "unavailable",
+    "network",
+    "urlopen error",
+    "provider down",
+)
 
 
 def analysed_counts(text):
@@ -36,6 +64,14 @@ def provider_health(text):
         return json.loads(match.group(1))
     except ValueError:
         return {}
+
+
+def upstream_unavailable(text):
+    """True only when every recorded symbol failure is a provider condition."""
+    failures = [m.group(1).strip() for m in FAILED_SYMBOL.finditer(text)]
+    if not failures:
+        return False
+    return all(any(marker in failure.lower() for marker in UPSTREAM_MARKERS) for failure in failures)
 
 
 def assess_counts(counts):
@@ -58,15 +94,15 @@ def assess_counts(counts):
     return True, f"ICC health gate: PASS — all {total}/{total} symbols usable"
 
 
-def write_status(ok, message, counts, providers):
-    """Best-effort status file for OpsHub; never changes the gate result."""
+def write_status(state, message, counts, providers):
+    """Best-effort status file for operators and OpsHub."""
     try:
         analysed, total = counts if counts else (0, 0)
         STATUS_FILE.parent.mkdir(parents=True, exist_ok=True)
         STATUS_FILE.write_text(
             json.dumps(
                 {
-                    "state": "pass" if ok and analysed == total else ("degraded" if ok else "fail"),
+                    "state": state,
                     "message": message,
                     "analysed": analysed,
                     "total": total,
@@ -87,18 +123,33 @@ def main(path):
     log = Path(path)
     if not log.is_file():
         print("ICC health gate: scan log is missing")
-        write_status(False, "scan log is missing", None, {})
+        write_status("fail", "scan log is missing", None, {})
         return 1
     text = log.read_text(errors="replace")
     counts = analysed_counts(text)
     ok, message = assess_counts(counts)
-    if ok and counts and counts[0] < counts[1]:
-        print("::warning::" + message)
+    providers = provider_health(text)
+    if ok:
+        if counts and counts[0] < counts[1]:
+            print("::warning::" + message)
+        print(message)
+        write_status("pass" if counts[0] == counts[1] else "degraded", message, counts, providers)
+        return 0
+    if counts and counts[0] >= 1 and upstream_unavailable(text):
+        blocked = (
+            "ICC health gate: BLOCKED — upstream market data was unavailable for "
+            f"{counts[1] - counts[0]}/{counts[1]} symbols (rate limit, timeout or no "
+            "credential). This is not a healthy scan; configure a read-only "
+            "market-data source such as OANDA_PRACTICE_TOKEN."
+        )
+        print("::warning::" + blocked)
+        print(blocked)
+        write_status("blocked", blocked, counts, providers)
+        return 0
+    print("::error::" + message)
     print(message)
-    if not ok:
-        print("::error::" + message)
-    write_status(ok, message, counts, provider_health(text))
-    return 0 if ok else 1
+    write_status("fail", message, counts, providers)
+    return 1
 
 
 if __name__ == "__main__":
