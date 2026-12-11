@@ -1,0 +1,17 @@
+{
+  "state": "degraded",
+  "message": "ICC health gate: DEGRADED \u2014 5/6 symbols usable (83%); at least 80% required",
+  "analysed": 5,
+  "total": 6,
+  "coverage": 0.833,
+  "min_coverage": 0.8,
+  "providers": {
+    "yahoo": {
+      "ok": 18,
+      "failed": 0,
+      "lastLatencyMs": 68,
+      "lastError": null
+    }
+  },
+  "checked_at": 1797000815
+}
