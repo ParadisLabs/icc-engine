@@ -78,6 +78,16 @@ class CachedSeriesFreshnessTests(unittest.TestCase):
         self.assertNotIn("BTC-USD|15m|5d", data_layer._cache)
         self.assertIn("BTC-USD|1d|3mo", data_layer._cache)
 
+    def test_a_recent_entry_with_stale_bars_is_not_replayed(self):
+        now = time.time()
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.path.write_text(json.dumps({
+            # Written one minute ago, but the provider served bars from two days ago.
+            "GC=F|15m|5d": {"t": now - 60, "c": [[now - 172800, 1, 2, 0.5, 1.5]]},
+        }))
+        data_layer._load_disk_cache()
+        self.assertNotIn("GC=F|15m|5d", data_layer._cache)
+
 
 class TwelveDataTests(unittest.TestCase):
     def setUp(self):
