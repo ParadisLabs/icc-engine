@@ -18,16 +18,16 @@
       "ok": 0,
       "failed": 6,
       "lastLatencyMs": null,
-      "lastError": "http failed https://stooq.com/q/d/l/?s=^vix&i=d: <urlopen error timed out>",
+      "lastError": "stooq: bot challenge \u2014 provider blocks automated access",
       "lastOkAt": null,
       "consecutiveFailures": 6
     },
     "binance": {
       "ok": 3,
       "failed": 0,
-      "lastLatencyMs": 809,
+      "lastLatencyMs": 504,
       "lastError": null,
-      "lastOkAt": 1797051460,
+      "lastOkAt": 1797054364,
       "consecutiveFailures": 0
     }
   },
@@ -45,28 +45,28 @@
       "BTC-USD|15m": {
         "state": "valid",
         "bars": 200,
-        "age_s": 753,
-        "last_bar_at": 1797050700,
+        "age_s": 50,
+        "last_bar_at": 1797054300,
         "expected_interval_s": 900,
         "gaps": 0
       },
       "BTC-USD|60m": {
         "state": "valid",
         "bars": 300,
-        "age_s": 3457,
-        "last_bar_at": 1797048000,
+        "age_s": 2753,
+        "last_bar_at": 1797051600,
         "expected_interval_s": 3600,
         "gaps": 0
       },
       "BTC-USD|1d": {
         "state": "valid",
         "bars": 220,
-        "age_s": 17860,
+        "age_s": 20764,
         "last_bar_at": 1797033600,
         "expected_interval_s": 86400,
         "gaps": 0
       }
     }
   },
-  "checked_at": 1797051501
+  "checked_at": 1797054381
 }
