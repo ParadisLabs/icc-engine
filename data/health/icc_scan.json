@@ -10,7 +10,7 @@
       "ok": 0,
       "failed": 18,
       "lastLatencyMs": null,
-      "lastError": "yahoo: rate-limit cooldown active after HTTP 429",
+      "lastError": "http failed https://query1.finance.yahoo.com/v8/finance/chart/^VIX?interval=1d&range=1mo: HTTP Error 429: Too Many Requests",
       "lastOkAt": null,
       "consecutiveFailures": 18
     },
@@ -25,9 +25,9 @@
     "binance": {
       "ok": 3,
       "failed": 0,
-      "lastLatencyMs": 695,
+      "lastLatencyMs": 687,
       "lastError": null,
-      "lastOkAt": 1797035160,
+      "lastOkAt": 1797036651,
       "consecutiveFailures": 0
     }
   },
@@ -45,15 +45,15 @@
       "BTC-USD|15m": {
         "state": "valid",
         "bars": 200,
-        "age_s": 646,
-        "last_bar_at": 1797034500,
+        "age_s": 345,
+        "last_bar_at": 1797036300,
         "expected_interval_s": 900,
         "gaps": 0
       },
       "BTC-USD|60m": {
         "state": "valid",
         "bars": 300,
-        "age_s": 1550,
+        "age_s": 3048,
         "last_bar_at": 1797033600,
         "expected_interval_s": 3600,
         "gaps": 0
@@ -61,12 +61,12 @@
       "BTC-USD|1d": {
         "state": "valid",
         "bars": 220,
-        "age_s": 1560,
+        "age_s": 3051,
         "last_bar_at": 1797033600,
         "expected_interval_s": 86400,
         "gaps": 0
       }
     }
   },
-  "checked_at": 1797035177
+  "checked_at": 1797036674
 }
