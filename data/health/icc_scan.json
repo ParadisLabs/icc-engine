@@ -10,7 +10,7 @@
       "ok": 0,
       "failed": 18,
       "lastLatencyMs": null,
-      "lastError": "http failed https://query1.finance.yahoo.com/v8/finance/chart/^VIX?interval=1d&range=1mo: HTTP Error 429: Too Many Requests",
+      "lastError": "yahoo: rate-limit cooldown active after HTTP 429",
       "lastOkAt": null,
       "consecutiveFailures": 18
     },
@@ -18,16 +18,16 @@
       "ok": 0,
       "failed": 6,
       "lastLatencyMs": null,
-      "lastError": "stooq: bot challenge \u2014 provider blocks automated access",
+      "lastError": "http failed https://stooq.com/q/d/l/?s=^vix&i=d: <urlopen error timed out>",
       "lastOkAt": null,
       "consecutiveFailures": 6
     },
     "binance": {
       "ok": 3,
       "failed": 0,
-      "lastLatencyMs": 1135,
+      "lastLatencyMs": 723,
       "lastError": null,
-      "lastOkAt": 1797091252,
+      "lastOkAt": 1797092860,
       "consecutiveFailures": 0
     }
   },
@@ -45,15 +45,15 @@
       "BTC-USD|15m": {
         "state": "valid",
         "bars": 200,
-        "age_s": 45,
-        "last_bar_at": 1797091200,
+        "age_s": 753,
+        "last_bar_at": 1797092100,
         "expected_interval_s": 900,
         "gaps": 0
       },
       "BTC-USD|60m": {
         "state": "valid",
         "bars": 300,
-        "age_s": 48,
+        "age_s": 1657,
         "last_bar_at": 1797091200,
         "expected_interval_s": 3600,
         "gaps": 0
@@ -61,12 +61,12 @@
       "BTC-USD|1d": {
         "state": "valid",
         "bars": 220,
-        "age_s": 57652,
+        "age_s": 59260,
         "last_bar_at": 1797033600,
         "expected_interval_s": 86400,
         "gaps": 0
       }
     }
   },
-  "checked_at": 1797091273
+  "checked_at": 1797092901
 }
