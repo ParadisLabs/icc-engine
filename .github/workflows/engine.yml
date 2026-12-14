@@ -23,6 +23,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # Memory commits must be able to rebase onto commits pushed while a
+          # scheduled or dispatched scan was running.
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -69,9 +73,43 @@ jobs:
           HUB_RESEND_SIGNALS: ${{ github.event.inputs.resend_signals }}
 
       - name: Commit memory
+        shell: bash
         run: |
+          set -euo pipefail
           git config user.name "icc-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add data/ || true
-          git diff --staged --quiet || git commit -m "memory update [skip ci]"
-          git push
+
+          # Stage only runtime memory. Never force-push or overwrite remote work.
+          git add data/
+          if git diff --cached --quiet; then
+            echo "No memory changes to commit."
+            exit 0
+          fi
+
+          git commit -m "memory update [skip ci]"
+
+          # Another scheduled/manual/dispatch run (or a maintainer) may have
+          # advanced main after checkout. Rebase this memory commit onto the
+          # newest main and retry a bounded number of times.
+          for attempt in 1 2 3; do
+            echo "Synchronizing memory commit with origin/main (attempt ${attempt}/3)"
+            git fetch --no-tags origin main
+
+            if ! git rebase origin/main; then
+              git rebase --abort || true
+              echo "::error::Memory commit conflicts with newer remote data. No remote history was overwritten."
+              exit 1
+            fi
+
+            if git push origin HEAD:main; then
+              echo "Memory commit pushed successfully."
+              exit 0
+            fi
+
+            if [ "${attempt}" -lt 3 ]; then
+              sleep $((attempt * 2))
+            fi
+          done
+
+          echo "::error::Could not push memory after 3 synchronized attempts. Remote changes were preserved."
+          exit 1
