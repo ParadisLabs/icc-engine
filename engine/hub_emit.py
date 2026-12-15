@@ -86,19 +86,26 @@ def emit_signal(con, p, status, reason=""):
     try:
         risk = abs(float(p.get("entry") or 0) - float(p.get("sl") or 0))
         tp_r = p.get("tp")
+        tp_r_value = float(tp_r) if tp_r is not None and risk > 0 and abs(float(tp_r)) < 50 else None
+        direction = int(p.get("direction") or 0)
+        tp_price = None
+        if tp_r_value is not None and risk > 0:
+            # Same arithmetic as tp_price_from(): entry + direction * risk * R.
+            tp_price = float(p.get("entry") or 0) + (1 if direction == 1 else -1) * risk * tp_r_value
         payload = {
             "signal_id": signal_key(p),
             "symbol": str(p.get("symbol") or "").upper(),
-            "direction": int(p.get("direction") or 0),
-            "side": "BUY" if int(p.get("direction") or 0) == 1 else "SELL",
+            "direction": direction,
+            "side": "BUY" if direction == 1 else "SELL",
             "tf": str(p.get("tf") or ""),
             "entry": float(p.get("entry") or 0),
             "sl": float(p.get("sl") or 0),
-            # `tp` in engine state is a multiple of risk, not a price. Only the
-            # multiple is sent; the hub derives the price from entry/sl so no
-            # number is invented on the way.
-            "tp": None,
-            "tp_r": float(tp_r) if tp_r is not None and risk > 0 and abs(float(tp_r)) < 50 else None,
+            # `tp` in engine state is a multiple of risk, not a price. The
+            # multiple and the derived price are both sent so the hub never
+            # rounds or guesses. `tp` holds the price.
+            "tp": tp_price,
+            "tp_price": tp_price,
+            "tp_r": tp_r_value,
             "tier": str(p.get("tier") or ""),
             "quality": float(p.get("quality") or 0),
             "momentum": float(p.get("momentum") or 0),
@@ -108,6 +115,8 @@ def emit_signal(con, p, status, reason=""):
             "reason": str(reason or "")[:400],
             "created_at": int(p.get("created_at") or time.time()),
             "bar_ts": p.get("bar_ts"),
+            "realized_r": float(p.get("realized_r")) if p.get("realized_r") is not None else None,
+            "exit_price": float(p.get("exit_price")) if p.get("exit_price") is not None else None,
             "source": "icc-engine",
         }
         ev_type = "signal.emitted" if str(status) == "pending" else "signal.updated"

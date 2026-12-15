@@ -64,7 +64,8 @@ class SignalOutboxTests(unittest.TestCase):
         self.assertEqual(body["entry"], 2650.0)
         self.assertEqual(body["sl"], 2645.0)
         self.assertEqual(body["tp_r"], 1.5)
-        self.assertIsNone(body["tp"], "tp in engine state is an R multiple, not a price")
+        self.assertEqual(body["tp"], 2657.5, "the hub gets a real TP price, not the R multiple")
+        self.assertEqual(body["tp_price"], 2657.5)
         self.assertEqual(body["status"], "pending")
         self.assertEqual(body["source"], "icc-engine")
         self.assertEqual(body["signal_id"], engine.signal_id(p))
@@ -78,6 +79,23 @@ class SignalOutboxTests(unittest.TestCase):
         self.assertEqual(len(rows), 3)
         self.assertEqual([r[1] for r in rows],
                          ["signal.emitted", "signal.updated", "signal.updated"])
+
+    def test_managed_close_carries_realized_r_and_exit_price(self):
+        import json
+        p = setup(realized_r=0.8, exit_price=2654.0)
+        hub_emit.emit_signal(self.con, p, "closed", "+0.80R managed")
+        body = json.loads(outbox(self.con)[0][2])
+        self.assertEqual(body["realized_r"], 0.8)
+        self.assertEqual(body["exit_price"], 2654.0)
+
+    def test_gbpusd_keeps_five_decimals_and_real_tp(self):
+        import json
+        p = setup(symbol="GBPUSD", direction=-1, entry=1.28261, sl=1.28531, tp=1.45)
+        self.assertEqual(engine.fmt_price("GBPUSD", 1.28261), "1.28261")
+        self.assertEqual(engine.fmt_price("GBPUSD", 1.27869), "1.27869")
+        hub_emit.emit_signal(self.con, p, "pending", "x")
+        body = json.loads(outbox(self.con)[0][2])
+        self.assertAlmostEqual(body["tp_price"], 1.28261 - 0.0027 * 1.45, places=6)
 
     def test_re_emitting_the_same_status_is_idempotent(self):
         p = setup()
