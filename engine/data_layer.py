@@ -43,6 +43,7 @@ _lock = threading.Lock()
 # ---------------------------------------------------------------- cache
 # key → (fetched_at, value). Intraday TTL 5 min, daily TTL 6 h.
 _cache = {}
+_SOURCE_BY_KEY = {}
 _INTRADAY_TTL = 300
 _DAILY_TTL = 21600
 
@@ -554,8 +555,30 @@ def fred_vix():
 # ---------------------------------------------------------------- public fetch
 _YAHOO_CODE_TO_BINANCE = ("BTC-USD", "ETH-USD")
 
+# Transparent futures proxies for the cash-index/spot-style Yahoo symbols.
+# They are used only when the primary series is stale or too short. These are
+# not identical instruments: MGC is Micro Gold futures; YM is E-mini Dow futures.
+_YAHOO_PROXY_SYMBOLS = {"GC=F": "MGC=F", "^DJI": "YM=F"}
 
-def fetch_candles(code, interval, rng, tries=1):
+
+def series_source(code, interval, rng):
+    """Provider/instrument used for the last successful fetch of this series."""
+    return _SOURCE_BY_KEY.get(f"{code}|{interval}|{rng}")
+
+
+def _validate_fetch_result(bars, interval, minimum_bars):
+    if not isinstance(bars, list) or len(bars) < minimum_bars:
+        count = len(bars) if isinstance(bars, list) else 0
+        raise RuntimeError(f"provider returned {count} candles; {minimum_bars} required")
+    quality = classify_series(bars, interval)
+    if quality.get("state") == "stale":
+        raise RuntimeError(
+            f"provider returned stale candles (last bar age {quality.get('age_s')}s)"
+        )
+    return bars
+
+
+def fetch_candles(code, interval, rng, tries=1, minimum_bars=2):
     """Old fetch_chart contract: (code, interval, range) → candles, newest last.
 
     Fallback chain per OpenTerminal's registry.withFallback():
@@ -573,12 +596,22 @@ def fetch_candles(code, interval, rng, tries=1):
     with _lock:
         hit = _cache.get(key)
         if hit and time.time() - hit[0] < ttl:
-            return hit[1]
+            try:
+                _validate_fetch_result(hit[1], interval, minimum_bars)
+                return hit[1]
+            except RuntimeError:
+                # A short or stale series is not a cache hit. Fetch a fresh
+                # provider result rather than replaying it into the risk gate.
+                _cache.pop(key, None)
+                _SOURCE_BY_KEY.pop(key, None)
 
     last = None
     order = [("yahoo", lambda: yahoo_history(code, interval, rng))]
     if code in _OANDA_SYMBOLS and os.environ.get("OANDA_PRACTICE_TOKEN", "").strip():
         order.append(("oanda_practice", lambda: oanda_practice_history(code, interval, rng)))
+    proxy = _YAHOO_PROXY_SYMBOLS.get(code)
+    if proxy:
+        order.append((f"yahoo_proxy:{proxy}", lambda: yahoo_history(proxy, interval, rng)))
     if any(s in code.upper() for s in _YAHOO_CODE_TO_BINANCE):
         # The official Binance data-only mirror supports both intraday and daily
         # klines. It is market data only; no account or order endpoints are used.
@@ -603,8 +636,10 @@ def fetch_candles(code, interval, rng, tries=1):
             try:
                 _polite_gap()
                 out = _tracked(name, fn)
+                _validate_fetch_result(out, interval, minimum_bars)
                 with _lock:
                     _cache[key] = (time.time(), out)
+                    _SOURCE_BY_KEY[key] = name
                 _save_disk_cache()
                 return out
             except Exception as e:  # noqa: BLE001
