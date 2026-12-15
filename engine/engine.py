@@ -132,7 +132,18 @@ def fetch_chart(code, interval, rng, tries=1):
     can never produce a setup (Phase 5C).
     """
     try:
-        bars = data_layer.fetch_candles(code, interval, rng, tries=tries)
+        minimum_bars = {"15m": 60, "60m": 30, "1d": 20}.get(interval, 2)
+        bars = data_layer.fetch_candles(
+            code, interval, rng, tries=tries, minimum_bars=minimum_bars
+        )
+        source = data_layer.series_source(code, interval, rng)
+        if source and source.startswith("yahoo_proxy:"):
+            proxy = source.split(":", 1)[1]
+            label = "Micro Gold futures" if proxy == "MGC=F" else "E-mini Dow futures"
+            print(
+                f"[data] {code} {interval} using explicit {label} proxy {proxy}; "
+                "this is not the cash/spot instrument"
+            )
     except Exception as e:
         print(f"[data] {code} {interval} failed on all providers: {e}")
         return []

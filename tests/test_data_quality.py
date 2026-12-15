@@ -94,6 +94,7 @@ class TwelveDataTests(unittest.TestCase):
         data_layer._cache.clear()
         data_layer._TWELVEDATA_CALLS = 0
         data_layer._TWELVEDATA_AUTH_FAILED = False
+        data_layer._SOURCE_BY_KEY.clear()
 
     def _payload(self, rows):
         return json.dumps({"status": "ok", "values": rows})
@@ -139,7 +140,7 @@ class TwelveDataTests(unittest.TestCase):
         twelve.assert_not_called()
 
     def test_provider_is_used_after_yahoo_failure_when_key_exists(self):
-        bars = [(time.time() - 900, 2000.0, 2005.0, 1995.0, 2002.0)]
+        bars = [(time.time() - 1800, 2000.0, 2005.0, 1995.0, 2002.0), (time.time() - 900, 2001.0, 2006.0, 1996.0, 2003.0)]
         with patch.dict(os.environ, {"TWELVEDATA_API_KEY": "test-key"}):
             with (
                 patch.object(data_layer, "yahoo_history", side_effect=RuntimeError("HTTP 429")),
@@ -150,7 +151,7 @@ class TwelveDataTests(unittest.TestCase):
         twelve.assert_called_once_with("GC=F", "15m", "5d")
 
     def test_duplicate_timestamps_are_not_read_from_both_providers(self):
-        bars = [(1700000000.0, 1.0, 2.0, 0.5, 1.5)]
+        bars = [(time.time() - 1800, 1.0, 2.0, 0.5, 1.5), (time.time() - 900, 1.1, 2.1, 0.6, 1.6)]
         with (
             patch.object(data_layer, "yahoo_history", return_value=bars),
             patch.object(data_layer, "twelvedata_history") as twelve,
@@ -158,6 +159,53 @@ class TwelveDataTests(unittest.TestCase):
             data_layer.fetch_candles("BTC-USD", "15m", "5d", tries=1)
         twelve.assert_not_called()
 
+
+    def test_short_gold_series_falls_back_to_micro_gold_and_is_not_cached(self):
+        now = time.time()
+        fresh = [
+            (now - 900 * (70 - i), 2000.0, 2005.0, 1995.0, 2002.0)
+            for i in range(70)
+        ]
+        with patch.dict(os.environ, {"OANDA_PRACTICE_TOKEN": "", "TWELVEDATA_API_KEY": ""}):
+            with patch.object(
+                data_layer, "yahoo_history",
+                side_effect=lambda code, interval, rng: (
+                    [(now - 1800, 2000.0, 2005.0, 1995.0, 2002.0)]
+                    if code == "GC=F" else fresh
+                ),
+            ):
+                result = data_layer.fetch_candles("GC=F", "15m", "5d", minimum_bars=60)
+        self.assertEqual(len(result), 70)
+        self.assertEqual(data_layer.series_source("GC=F", "15m", "5d"), "yahoo_proxy:MGC=F")
+        self.assertEqual(data_layer._cache["GC=F|15m|5d"][1], fresh)
+
+    def test_stale_dow_cash_index_falls_back_to_ym_futures_proxy(self):
+        now = time.time()
+        stale = [
+            (now - 900 * (70 - i) - 20000, 49000.0, 49010.0, 48990.0, 49000.0)
+            for i in range(70)
+        ]
+        fresh = [
+            (now - 900 * (70 - i), 49000.0, 49010.0, 48990.0, 49000.0)
+            for i in range(70)
+        ]
+        with patch.dict(os.environ, {"OANDA_PRACTICE_TOKEN": "", "TWELVEDATA_API_KEY": ""}):
+            with patch.object(
+                data_layer, "yahoo_history",
+                side_effect=lambda code, interval, rng: stale if code == "^DJI" else fresh,
+            ):
+                result = data_layer.fetch_candles("^DJI", "15m", "5d", minimum_bars=60)
+        self.assertEqual(len(result), 70)
+        self.assertEqual(data_layer.series_source("^DJI", "15m", "5d"), "yahoo_proxy:YM=F")
+
+    def test_single_bad_provider_candle_is_rejected_before_cache(self):
+        now = time.time()
+        one = [(now - 900, 1.0, 2.0, 0.5, 1.5)]
+        with patch.dict(os.environ, {"OANDA_PRACTICE_TOKEN": "", "TWELVEDATA_API_KEY": ""}):
+            with patch.object(data_layer, "yahoo_history", return_value=one):
+                with self.assertRaisesRegex(RuntimeError, "all providers failed"):
+                    data_layer.fetch_candles("CL=F", "15m", "5d", minimum_bars=60)
+        self.assertNotIn("CL=F|15m|5d", data_layer._cache)
 
 class ScanHealthQualityTests(unittest.TestCase):
     def test_quality_line_is_parsed(self):
