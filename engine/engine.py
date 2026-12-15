@@ -377,6 +377,16 @@ def analyse_symbol(sym):
     return an
 
 # ---------------- alerts / focus mode ----------------
+def price_decimals(symbol):
+    """Pip precision per instrument. GBPUSD at 1.28 with two decimals hides
+    the stop and target entirely, so FX pairs keep five decimals."""
+    return 5 if str(symbol or "").upper() in ("GBPUSD", "EURUSD", "USDJPY", "AUDUSD") else 2
+
+
+def fmt_price(symbol, value):
+    return f"{float(value):.{price_decimals(symbol)}f}"
+
+
 def tp_price_from(f):
     return f["entry"] + (1 if f["direction"] == 1 else -1) * f["risk"] * f["tp_r"]
 
@@ -399,7 +409,7 @@ def send_setup_alert(state, cand, mem, decision, reason, edge, tag=""):
                      + (f" | strong runs {b['p75_peak']:.2f}R" if b["p75_peak"] else "")
                      + (f" | giveback ~{b['med_giveback'] * 100:.0f}%" if b["med_giveback"] else ""))
     txt = (f"{icon} <b>{tier} — {name} {d}</b> {tag}\n"
-           f"Entry {cand['entry']:.2f} | SL {cand['sl']:.2f} | TP {tp_px:.2f} ({cand['tp']:.2f}R)\n"
+           f"Entry {fmt_price(cand['symbol'], cand['entry'])} | SL {fmt_price(cand['symbol'], cand['sl'])} | TP {fmt_price(cand['symbol'], tp_px)} ({cand['tp']:.2f}R)\n"
            f"Memory {mem['count']:.0f} | WR {mem['wr']:.0f}% | EXP {mem['exp']:+.2f}R | SIM {mem['sim']:.0f}%"
            + hist_line +
            f"\nQ {cand['quality']:.0f} | MOM {cand['momentum']:.0f} | MTF {cand['conf']}/4 | {cand['session']} reg={cand['regime']}\n"
@@ -495,7 +505,7 @@ def aplus_focus_card(state, cand, mem, reason, edge, decision):
     txt = (f"🟡 A+ SETUP DURING FOCUS — YOUR CALL\n"
            f"Open: {open_lines}\n\n"
            f"New: {name} {d} ({tier})\n"
-           f"Entry {cand['entry']:.2f} | SL {cand['sl']:.2f} | TP {tp_px:.2f} ({cand['tp']:.2f}R)\n"
+           f"Entry {fmt_price(cand['symbol'], cand['entry'])} | SL {fmt_price(cand['symbol'], cand['sl'])} | TP {fmt_price(cand['symbol'], tp_px)} ({cand['tp']:.2f}R)\n"
            f"Memory {mem['count']:.0f} | WR {mem['wr']:.0f}% | EXP {mem['exp']:+.2f}R | SIM {mem['sim']:.0f}%"
            + hist_line +
            f"\nQ {cand['quality']:.0f} | MOM {cand['momentum']:.0f} | MTF {cand['conf']}/4\n"
@@ -543,8 +553,8 @@ def same_symbol_card(state, cand, mem, an):
         newpx = t["entry"] + t["direction"] * t["risk"] * newtp
         txt = (f"🔁 SAME-SYMBOL RE-SIGNAL — {name} {od}\n"
                f"Open: R {r:+.2f} | momentum {mom:.0f}\n"
-               f"Current TP {tp_price_from(t):.2f} ({t['tp_r']:.2f}R)\n"
-               f"Supported TP {newpx:.2f} ({newtp:.2f}R) — fresh A+ signal + memory agree\n"
+               f"Current TP {fmt_price(t['symbol'], tp_price_from(t))} ({t['tp_r']:.2f}R)\n"
+               f"Supported TP {fmt_price(t['symbol'], newpx)} ({newtp:.2f}R) — fresh A+ signal + memory agree\n"
                f"Decision: RAISE TP (entry/risk unchanged)")
         state["pending"] = _pending_from(cand, mem, "TPUP")
         state["pending"]["new_tp_r"] = newtp
@@ -674,20 +684,20 @@ def manage_focus(state, analyses):
         if not f.get("be_done") and r >= protect_r and (mom < config.WEAK or f["mfe"] >= mfe_gate):
             be = f["entry"] + dirn * f["risk"] * config.BE_OFFSET_R
             src = "history" if w > 0.3 else "default"
-            msgs.append(f"🛡 MOVE SL → BREAK-EVEN @ {be:.2f} (protect @{protect_r:.2f}R, {src})")
+            msgs.append(f"🛡 MOVE SL → BREAK-EVEN @ {fmt_price(f['symbol'], be)} (protect @{protect_r:.2f}R, {src})")
             f["be_done"] = True
         if not f.get("reduced") and r > 0.2 and mom < config.WEAK and not htf_ok \
                 and (n_raw < config.BEHAV_FULL_MATCHES or med_gb is None or gb_now >= med_gb):
             newtp = max(config.MIN_TP, min(config.MAX_TP, f["mfe"] * 0.8))
             f["tp_r"] = min(f["tp_r"], newtp)
-            msgs.append(f"✂ REDUCE TP → {tp_price_from(f):.2f} ({f['tp_r']:.2f}R) — weak momentum, giving back like similar setups")
+            msgs.append(f"✂ REDUCE TP → {fmt_price(f['symbol'], tp_price_from(f))} ({f['tp_r']:.2f}R) — weak momentum, giving back like similar setups")
             f["reduced"] = True
         if not f.get("extended") and r >= ext_r and htf_ok and mom >= 70:
             target = min(config.MAX_TP, max(f["tp_r"], p75 if (p75 and w > 0.3) else f["tp_r"] * 1.2))
             f["tp_r"] = target
             f["extended"] = True
-            msgs.append(f"🚀 EXTEND TP → {tp_price_from(f):.2f} ({target:.2f}R) — 1h confirms; strong runs reach {p75:.2f}R" if p75 else
-                        f"🚀 EXTEND TP → {tp_price_from(f):.2f} ({target:.2f}R) — 1h confirms the move")
+            msgs.append(f"🚀 EXTEND TP → {fmt_price(f['symbol'], tp_price_from(f))} ({target:.2f}R) — 1h confirms; strong runs reach {p75:.2f}R" if p75 else
+                        f"🚀 EXTEND TP → {fmt_price(f['symbol'], tp_price_from(f))} ({target:.2f}R) — 1h confirms the move")
         if f.get("be_done") and mom < config.SEVERE and \
                 (n_raw < config.BEHAV_FULL_MATCHES or med_gb is None or gb_now >= med_gb * 1.5 or r > 0.15):
             msgs.append("🚨 EXIT ZONE — momentum gone after protection. Consider manual exit.")
@@ -748,7 +758,8 @@ def close_focus(con, state, r_override=None, sym=None):
         tg_send(f"🛑 {config.MAX_LOSS_STREAK} losses in a row — engine paused for {config.PAUSE_SCANS} scans.")
     state["daily_r"] = state.get("daily_r", 0.0) + r
     state["focus_list"] = [x for x in fl if x is not f]
-    record_signal(con, dict(f, tp=f.get("tp_r", 0)), "closed", f"{r:+.2f}R managed")
+    exit_px = f["entry"] + f["direction"] * f["risk"] * r
+    record_signal(con, dict(f, tp=f.get("tp_r", 0), realized_r=r, exit_price=exit_px), "closed", f"{r:+.2f}R managed")
     # --- OpsHub: record the close in the hub outbox (guarded, never crashes) ---
     try:
         import hub_emit
@@ -799,7 +810,7 @@ def start_focus_trade(state, p, tier=None, con=None):
     name = config.SYMBOLS[t["symbol"]]["name"]
     d = "BUY" if t["direction"] == 1 else "SELL"
     tg_send(f"🔒 TRACKING {name} {d} ({t['tier']}) — open trades {len(fl)}/2\n"
-            f"Entry {t['entry']:.2f} | SL {t['sl']:.2f} | TP {tp_price_from(t):.2f}\n"
+            f"Entry {fmt_price(t['symbol'], t['entry'])} | SL {fmt_price(t['symbol'], t['sl'])} | TP {fmt_price(t['symbol'], tp_price_from(t))}\n"
             f"Management = history + momentum.",
             [[{"text": f"🏁 CLOSED — log {t['symbol']}", "callback_data": f"C|close:{t['symbol']}"}]])
     return True
@@ -894,7 +905,7 @@ def handle_ack(con, state, data):
         t = next((x for x in state.get("focus_list", []) if x["symbol"] == p["symbol"]), None)
         if t:
             t["tp_r"] = p["new_tp_r"]
-            tg_send(f"✅ TP raised → {tp_price_from(t):.2f} ({t['tp_r']:.2f}R). Entry/risk unchanged — update TP in your broker app.")
+            tg_send(f"✅ TP raised → {fmt_price(t['symbol'], tp_price_from(t))} ({t['tp_r']:.2f}R). Entry/risk unchanged — update TP in your broker app.")
         state["pending"] = None
     elif data == "T|no":
         if p:
