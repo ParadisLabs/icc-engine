@@ -98,6 +98,8 @@ def _load_disk_cache():
             if now - float(candles[-1][0]) > max_age:
                 continue
             _cache[key] = (fetched_at, candles)
+            if entry.get("source"):
+                _SOURCE_BY_KEY[key] = str(entry["source"])
         except Exception:  # noqa: BLE001 — skip one malformed entry, keep the rest
             continue
 
@@ -111,7 +113,8 @@ def _save_disk_cache():
             keep = sorted(fresh.items(), key=lambda kv: kv[1][0], reverse=True)[:_DISK_MAX_KEYS]
             fresh = dict(keep)
         payload = {
-            key: {"t": round(value[0], 3), "c": [list(row) for row in value[1]]}
+            key: {"t": round(value[0], 3), "c": [list(row) for row in value[1]],
+            "source": _SOURCE_BY_KEY.get(key)}
             for key, value in fresh.items()
         }
         _CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
