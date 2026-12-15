@@ -17,6 +17,7 @@ class DataLayerFallbackTests(unittest.TestCase):
         data_layer._YAHOO_COOLDOWN_UNTIL = 0.0
         data_layer._OANDA_COOLDOWN_UNTIL = 0.0
         data_layer._OANDA_AUTH_FAILED = False
+        data_layer._SOURCE_BY_KEY.clear()
 
     def test_yahoo_429_stops_mirrored_host_retry_and_starts_cooldown(self):
         with patch.object(data_layer, "_http", side_effect=RuntimeError("HTTP 429")) as request:
@@ -28,7 +29,7 @@ class DataLayerFallbackTests(unittest.TestCase):
             self.assertEqual(request.call_count, 1)
 
     def test_crypto_intraday_uses_binance_fallback_after_yahoo_failure(self):
-        bars = [(1700000000.0, 1.0, 2.0, 0.5, 1.5)]
+        bars = [(time.time() - 1800, 1.0, 2.0, 0.5, 1.5), (time.time() - 900, 1.1, 2.1, 0.6, 1.6)]
         with (
             patch.object(data_layer, "yahoo_history", side_effect=RuntimeError("provider unavailable")),
             patch.object(data_layer, "binance_history", return_value=bars) as binance,
@@ -77,7 +78,7 @@ class DataLayerFallbackTests(unittest.TestCase):
         self.assertEqual(bars[0][1:], (2000.0, 2005.0, 1995.0, 2002.0))
 
     def test_oanda_practice_is_used_after_yahoo_failure_when_secret_exists(self):
-        bars = [(1700000000.0, 2000.0, 2005.0, 1995.0, 2002.0)]
+        bars = [(time.time() - 1800, 2000.0, 2005.0, 1995.0, 2002.0), (time.time() - 900, 2001.0, 2006.0, 1996.0, 2003.0)]
         with patch.dict(os.environ, {"OANDA_PRACTICE_TOKEN": "test-practice-token"}):
             with (
                 patch.object(data_layer, "yahoo_history", side_effect=RuntimeError("HTTP 429")),
