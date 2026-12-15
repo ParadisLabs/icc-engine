@@ -140,7 +140,7 @@ class TwelveDataTests(unittest.TestCase):
         twelve.assert_not_called()
 
     def test_provider_is_used_after_yahoo_failure_when_key_exists(self):
-        bars = [(time.time() - 900, 2000.0, 2005.0, 1995.0, 2002.0)]
+        bars = [(time.time() - 1800, 2000.0, 2005.0, 1995.0, 2002.0), (time.time() - 900, 2001.0, 2006.0, 1996.0, 2003.0)]
         with patch.dict(os.environ, {"TWELVEDATA_API_KEY": "test-key"}):
             with (
                 patch.object(data_layer, "yahoo_history", side_effect=RuntimeError("HTTP 429")),
@@ -151,7 +151,7 @@ class TwelveDataTests(unittest.TestCase):
         twelve.assert_called_once_with("GC=F", "15m", "5d")
 
     def test_duplicate_timestamps_are_not_read_from_both_providers(self):
-        bars = [(1700000000.0, 1.0, 2.0, 0.5, 1.5)]
+        bars = [(time.time() - 1800, 1.0, 2.0, 0.5, 1.5), (time.time() - 900, 1.1, 2.1, 0.6, 1.6)]
         with (
             patch.object(data_layer, "yahoo_history", return_value=bars),
             patch.object(data_layer, "twelvedata_history") as twelve,
