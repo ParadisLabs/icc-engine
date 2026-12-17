@@ -9,10 +9,10 @@
     "yahoo": {
       "ok": 1,
       "failed": 17,
-      "lastLatencyMs": 134,
+      "lastLatencyMs": 47,
       "lastError": "yahoo: rate-limit cooldown active after HTTP 429",
-      "lastOkAt": 1797502834,
-      "consecutiveFailures": 14
+      "lastOkAt": 1797504382,
+      "consecutiveFailures": 3
     },
     "yahoo_proxy:MGC=F": {
       "ok": 0,
@@ -39,47 +39,39 @@
       "consecutiveFailures": 2
     },
     "binance": {
-      "ok": 3,
+      "ok": 2,
       "failed": 0,
-      "lastLatencyMs": 742,
+      "lastLatencyMs": 778,
       "lastError": null,
-      "lastOkAt": 1797502888,
+      "lastOkAt": 1797504391,
       "consecutiveFailures": 0
     }
   },
   "quality": {
     "counts": {
-      "valid": 5
+      "valid": 4
     },
     "series": {
-      "GBPUSD=X|15m": {
-        "state": "valid",
-        "bars": 421,
-        "age_s": 49,
-        "last_bar_at": 1797502785,
-        "expected_interval_s": 900,
-        "gaps": 1
-      },
       "^DJI|15m": {
         "state": "valid",
         "bars": 70,
-        "age_s": 935,
-        "last_bar_at": 1797501905,
+        "age_s": 936,
+        "last_bar_at": 1797503410,
         "expected_interval_s": 900,
         "gaps": 0
       },
       "BTC-USD|15m": {
         "state": "valid",
-        "bars": 200,
-        "age_s": 381,
-        "last_bar_at": 1797502500,
+        "bars": 429,
+        "age_s": 10,
+        "last_bar_at": 1797504372,
         "expected_interval_s": 900,
         "gaps": 0
       },
       "BTC-USD|60m": {
         "state": "valid",
         "bars": 300,
-        "age_s": 1285,
+        "age_s": 2787,
         "last_bar_at": 1797501600,
         "expected_interval_s": 3600,
         "gaps": 0
@@ -87,12 +79,12 @@
       "BTC-USD|1d": {
         "state": "valid",
         "bars": 220,
-        "age_s": 37288,
+        "age_s": 38791,
         "last_bar_at": 1797465600,
         "expected_interval_s": 86400,
         "gaps": 0
       }
     }
   },
-  "checked_at": 1797502904
+  "checked_at": 1797504407
 }
