@@ -7,26 +7,26 @@
   "min_coverage": 0.8,
   "providers": {
     "yahoo": {
-      "ok": 0,
-      "failed": 18,
-      "lastLatencyMs": null,
+      "ok": 1,
+      "failed": 17,
+      "lastLatencyMs": 17,
       "lastError": "yahoo: rate-limit cooldown active after HTTP 429",
-      "lastOkAt": null,
-      "consecutiveFailures": 18
+      "lastOkAt": 1797468918,
+      "consecutiveFailures": 17
     },
     "yahoo_proxy:MGC=F": {
       "ok": 0,
-      "failed": 3,
+      "failed": 2,
       "lastLatencyMs": null,
       "lastError": "yahoo: rate-limit cooldown active after HTTP 429",
       "lastOkAt": null,
-      "consecutiveFailures": 3
+      "consecutiveFailures": 2
     },
     "stooq": {
       "ok": 0,
       "failed": 6,
       "lastLatencyMs": null,
-      "lastError": "stooq: bot challenge \u2014 provider blocks automated access",
+      "lastError": "http failed https://stooq.com/q/d/l/?s=^vix&i=d: <urlopen error timed out>",
       "lastOkAt": null,
       "consecutiveFailures": 6
     },
@@ -41,37 +41,45 @@
     "binance": {
       "ok": 3,
       "failed": 0,
-      "lastLatencyMs": 698,
+      "lastLatencyMs": 750,
       "lastError": null,
-      "lastOkAt": 1797467643,
+      "lastOkAt": 1797469092,
       "consecutiveFailures": 0
     }
   },
   "quality": {
     "counts": {
-      "valid": 4
+      "valid": 5
     },
     "series": {
+      "GC=F|15m": {
+        "state": "valid",
+        "bars": 353,
+        "age_s": 605,
+        "last_bar_at": 1797468313,
+        "expected_interval_s": 900,
+        "gaps": 4
+      },
       "^DJI|15m": {
         "state": "valid",
         "bars": 70,
-        "age_s": 936,
-        "last_bar_at": 1797466660,
+        "age_s": 970,
+        "last_bar_at": 1797468014,
         "expected_interval_s": 900,
         "gaps": 0
       },
       "BTC-USD|15m": {
         "state": "valid",
         "bars": 200,
-        "age_s": 236,
-        "last_bar_at": 1797467400,
+        "age_s": 785,
+        "last_bar_at": 1797468300,
         "expected_interval_s": 900,
         "gaps": 0
       },
       "BTC-USD|60m": {
         "state": "valid",
         "bars": 300,
-        "age_s": 2039,
+        "age_s": 3489,
         "last_bar_at": 1797465600,
         "expected_interval_s": 3600,
         "gaps": 0
@@ -79,12 +87,12 @@
       "BTC-USD|1d": {
         "state": "valid",
         "bars": 220,
-        "age_s": 2043,
+        "age_s": 3492,
         "last_bar_at": 1797465600,
         "expected_interval_s": 86400,
         "gaps": 0
       }
     }
   },
-  "checked_at": 1797467659
+  "checked_at": 1797469132
 }
