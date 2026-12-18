@@ -9,17 +9,17 @@
     "yahoo": {
       "ok": 18,
       "failed": 0,
-      "lastLatencyMs": 145,
+      "lastLatencyMs": 72,
       "lastError": null,
-      "lastOkAt": 1797564338,
+      "lastOkAt": 1797565853,
       "consecutiveFailures": 0
     },
     "yahoo_proxy:YM=F": {
       "ok": 1,
       "failed": 0,
-      "lastLatencyMs": 178,
+      "lastLatencyMs": 75,
       "lastError": null,
-      "lastOkAt": 1797564323,
+      "lastOkAt": 1797565839,
       "consecutiveFailures": 0
     }
   },
@@ -30,48 +30,48 @@
     "series": {
       "GC=F|15m": {
         "state": "valid",
-        "bars": 387,
-        "age_s": 609,
-        "last_bar_at": 1797563703,
+        "bars": 388,
+        "age_s": 606,
+        "last_bar_at": 1797565222,
         "expected_interval_s": 900,
         "gaps": 4
       },
       "GC=F|60m": {
         "state": "valid",
         "bars": 474,
-        "age_s": 611,
-        "last_bar_at": 1797563703,
+        "age_s": 608,
+        "last_bar_at": 1797565222,
         "expected_interval_s": 3600,
         "gaps": 5
       },
       "GC=F|1d": {
         "state": "valid",
-        "bars": 65,
-        "age_s": 80715,
-        "last_bar_at": 1797483600,
+        "bars": 66,
+        "age_s": 609,
+        "last_bar_at": 1797565222,
         "expected_interval_s": 86400,
         "gaps": 13
       },
       "GBPUSD=X|15m": {
         "state": "valid",
-        "bars": 397,
-        "age_s": 32,
-        "last_bar_at": 1797564286,
+        "bars": 401,
+        "age_s": 53,
+        "last_bar_at": 1797565781,
         "expected_interval_s": 900,
-        "gaps": 1
+        "gaps": 0
       },
       "GBPUSD=X|60m": {
         "state": "valid",
         "bars": 526,
-        "age_s": 33,
-        "last_bar_at": 1797564286,
+        "age_s": 54,
+        "last_bar_at": 1797565781,
         "expected_interval_s": 3600,
         "gaps": 4
       },
       "GBPUSD=X|1d": {
         "state": "valid",
         "bars": 62,
-        "age_s": 12320,
+        "age_s": 13836,
         "last_bar_at": 1797552000,
         "expected_interval_s": 86400,
         "gaps": 13
@@ -79,32 +79,32 @@
       "^DJI|15m": {
         "state": "valid",
         "bars": 70,
-        "age_s": 916,
-        "last_bar_at": 1797563404,
+        "age_s": 919,
+        "last_bar_at": 1797564917,
         "expected_interval_s": 900,
         "gaps": 0
       },
       "^DJI|60m": {
         "state": "valid",
         "bars": 473,
-        "age_s": 622,
-        "last_bar_at": 1797563701,
+        "age_s": 607,
+        "last_bar_at": 1797565232,
         "expected_interval_s": 3600,
         "gaps": 5
       },
       "^DJI|1d": {
         "state": "valid",
         "bars": 64,
-        "age_s": 46525,
+        "age_s": 48041,
         "last_bar_at": 1797517800,
         "expected_interval_s": 86400,
         "gaps": 13
       },
       "NQ=F|15m": {
         "state": "valid",
-        "bars": 388,
-        "age_s": 601,
-        "last_bar_at": 1797563725,
+        "bars": 389,
+        "age_s": 602,
+        "last_bar_at": 1797565240,
         "expected_interval_s": 900,
         "gaps": 4
       },
@@ -112,67 +112,67 @@
         "state": "valid",
         "bars": 474,
         "age_s": 601,
-        "last_bar_at": 1797563727,
+        "last_bar_at": 1797565243,
         "expected_interval_s": 3600,
         "gaps": 5
       },
       "NQ=F|1d": {
         "state": "valid",
-        "bars": 65,
-        "age_s": 80729,
-        "last_bar_at": 1797483600,
+        "bars": 66,
+        "age_s": 602,
+        "last_bar_at": 1797565243,
         "expected_interval_s": 86400,
         "gaps": 13
       },
       "CL=F|15m": {
         "state": "valid",
-        "bars": 388,
-        "age_s": 606,
-        "last_bar_at": 1797563724,
+        "bars": 389,
+        "age_s": 658,
+        "last_bar_at": 1797565188,
         "expected_interval_s": 900,
         "gaps": 4
       },
       "CL=F|60m": {
         "state": "valid",
         "bars": 475,
-        "age_s": 610,
-        "last_bar_at": 1797563724,
+        "age_s": 659,
+        "last_bar_at": 1797565188,
         "expected_interval_s": 3600,
         "gaps": 5
       },
       "CL=F|1d": {
         "state": "valid",
-        "bars": 65,
-        "age_s": 80734,
-        "last_bar_at": 1797483600,
+        "bars": 66,
+        "age_s": 661,
+        "last_bar_at": 1797565188,
         "expected_interval_s": 86400,
         "gaps": 13
       },
       "BTC-USD|15m": {
         "state": "valid",
-        "bars": 398,
-        "age_s": 7,
-        "last_bar_at": 1797564329,
+        "bars": 401,
+        "age_s": 4,
+        "last_bar_at": 1797565846,
         "expected_interval_s": 900,
         "gaps": 0
       },
       "BTC-USD|60m": {
         "state": "valid",
         "bars": 722,
-        "age_s": 3,
-        "last_bar_at": 1797564334,
+        "age_s": 5,
+        "last_bar_at": 1797565846,
         "expected_interval_s": 3600,
         "gaps": 0
       },
       "BTC-USD|1d": {
         "state": "valid",
         "bars": 91,
-        "age_s": 12338,
+        "age_s": 13853,
         "last_bar_at": 1797552000,
         "expected_interval_s": 86400,
         "gaps": 0
       }
     }
   },
-  "checked_at": 1797564338
+  "checked_at": 1797565853
 }
