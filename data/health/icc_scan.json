@@ -7,12 +7,12 @@
   "min_coverage": 0.8,
   "providers": {
     "yahoo": {
-      "ok": 1,
-      "failed": 17,
-      "lastLatencyMs": 47,
+      "ok": 0,
+      "failed": 18,
+      "lastLatencyMs": null,
       "lastError": "yahoo: rate-limit cooldown active after HTTP 429",
-      "lastOkAt": 1797782725,
-      "consecutiveFailures": 17
+      "lastOkAt": null,
+      "consecutiveFailures": 18
     },
     "yahoo_proxy:MGC=F": {
       "ok": 0,
@@ -26,7 +26,7 @@
       "ok": 0,
       "failed": 6,
       "lastLatencyMs": null,
-      "lastError": "http failed https://stooq.com/q/d/l/?s=^vix&i=d: <urlopen error timed out>",
+      "lastError": "stooq: bot challenge \u2014 provider blocks automated access",
       "lastOkAt": null,
       "consecutiveFailures": 6
     },
@@ -41,9 +41,9 @@
     "binance": {
       "ok": 3,
       "failed": 0,
-      "lastLatencyMs": 502,
+      "lastLatencyMs": 691,
       "lastError": null,
-      "lastOkAt": 1797782902,
+      "lastOkAt": 1797785789,
       "consecutiveFailures": 0
     }
   },
@@ -55,23 +55,23 @@
       "^DJI|15m": {
         "state": "valid",
         "bars": 70,
-        "age_s": 980,
-        "last_bar_at": 1797781814,
+        "age_s": 935,
+        "last_bar_at": 1797784807,
         "expected_interval_s": 900,
         "gaps": 0
       },
       "BTC-USD|15m": {
         "state": "valid",
         "bars": 200,
-        "age_s": 496,
-        "last_bar_at": 1797782400,
+        "age_s": 682,
+        "last_bar_at": 1797785100,
         "expected_interval_s": 900,
         "gaps": 0
       },
       "BTC-USD|60m": {
         "state": "valid",
         "bars": 300,
-        "age_s": 499,
+        "age_s": 3385,
         "last_bar_at": 1797782400,
         "expected_interval_s": 3600,
         "gaps": 0
@@ -79,12 +79,12 @@
       "BTC-USD|1d": {
         "state": "valid",
         "bars": 220,
-        "age_s": 58102,
+        "age_s": 60989,
         "last_bar_at": 1797724800,
         "expected_interval_s": 86400,
         "gaps": 0
       }
     }
   },
-  "checked_at": 1797782943
+  "checked_at": 1797785805
 }
