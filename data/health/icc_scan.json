@@ -9,9 +9,9 @@
     "yahoo": {
       "ok": 1,
       "failed": 17,
-      "lastLatencyMs": 32,
+      "lastLatencyMs": 121,
       "lastError": "yahoo: rate-limit cooldown active after HTTP 429",
-      "lastOkAt": 1797816571,
+      "lastOkAt": 1797817832,
       "consecutiveFailures": 17
     },
     "yahoo_proxy:MGC=F": {
@@ -26,7 +26,7 @@
       "ok": 0,
       "failed": 6,
       "lastLatencyMs": null,
-      "lastError": "stooq: bot challenge \u2014 provider blocks automated access",
+      "lastError": "http failed https://stooq.com/q/d/l/?s=^vix&i=d: <urlopen error timed out>",
       "lastOkAt": null,
       "consecutiveFailures": 6
     },
@@ -41,9 +41,9 @@
     "binance": {
       "ok": 3,
       "failed": 0,
-      "lastLatencyMs": 806,
+      "lastLatencyMs": 759,
       "lastError": null,
-      "lastOkAt": 1797816643,
+      "lastOkAt": 1797818006,
       "consecutiveFailures": 0
     }
   },
@@ -54,32 +54,32 @@
     "series": {
       "GC=F|15m": {
         "state": "valid",
-        "bars": 355,
-        "age_s": 615,
-        "last_bar_at": 1797815956,
+        "bars": 356,
+        "age_s": 609,
+        "last_bar_at": 1797817223,
         "expected_interval_s": 900,
         "gaps": 4
       },
       "^DJI|15m": {
         "state": "valid",
         "bars": 70,
-        "age_s": 933,
-        "last_bar_at": 1797815663,
+        "age_s": 974,
+        "last_bar_at": 1797816924,
         "expected_interval_s": 900,
         "gaps": 0
       },
       "BTC-USD|15m": {
         "state": "valid",
         "bars": 200,
-        "age_s": 32,
-        "last_bar_at": 1797816600,
+        "age_s": 500,
+        "last_bar_at": 1797817500,
         "expected_interval_s": 900,
         "gaps": 0
       },
       "BTC-USD|60m": {
         "state": "valid",
         "bars": 300,
-        "age_s": 1840,
+        "age_s": 3203,
         "last_bar_at": 1797814800,
         "expected_interval_s": 3600,
         "gaps": 0
@@ -87,12 +87,12 @@
       "BTC-USD|1d": {
         "state": "valid",
         "bars": 220,
-        "age_s": 5443,
+        "age_s": 6806,
         "last_bar_at": 1797811200,
         "expected_interval_s": 86400,
         "gaps": 0
       }
     }
   },
-  "checked_at": 1797816660
+  "checked_at": 1797818047
 }
