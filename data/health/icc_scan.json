@@ -7,12 +7,12 @@
   "min_coverage": 0.8,
   "providers": {
     "yahoo": {
-      "ok": 0,
-      "failed": 18,
-      "lastLatencyMs": null,
+      "ok": 1,
+      "failed": 17,
+      "lastLatencyMs": 38,
       "lastError": "yahoo: rate-limit cooldown active after HTTP 429",
-      "lastOkAt": null,
-      "consecutiveFailures": 18
+      "lastOkAt": 1797975479,
+      "consecutiveFailures": 3
     },
     "yahoo_proxy:MGC=F": {
       "ok": 0,
@@ -26,7 +26,7 @@
       "ok": 0,
       "failed": 6,
       "lastLatencyMs": null,
-      "lastError": "stooq: bot challenge \u2014 provider blocks automated access",
+      "lastError": "http failed https://stooq.com/q/d/l/?s=^vix&i=d: <urlopen error timed out>",
       "lastOkAt": null,
       "consecutiveFailures": 6
     },
@@ -39,11 +39,11 @@
       "consecutiveFailures": 2
     },
     "binance": {
-      "ok": 3,
+      "ok": 2,
       "failed": 0,
-      "lastLatencyMs": 509,
+      "lastLatencyMs": 842,
       "lastError": null,
-      "lastOkAt": 1797973895,
+      "lastOkAt": 1797975488,
       "consecutiveFailures": 0
     }
   },
@@ -55,23 +55,23 @@
       "^DJI|15m": {
         "state": "valid",
         "bars": 70,
-        "age_s": 941,
-        "last_bar_at": 1797972909,
+        "age_s": 976,
+        "last_bar_at": 1797974406,
         "expected_interval_s": 900,
         "gaps": 0
       },
       "BTC-USD|15m": {
         "state": "valid",
-        "bars": 200,
-        "age_s": 689,
-        "last_bar_at": 1797973200,
+        "bars": 472,
+        "age_s": 14,
+        "last_bar_at": 1797975465,
         "expected_interval_s": 900,
         "gaps": 0
       },
       "BTC-USD|60m": {
         "state": "valid",
         "bars": 300,
-        "age_s": 692,
+        "age_s": 2285,
         "last_bar_at": 1797973200,
         "expected_interval_s": 3600,
         "gaps": 0
@@ -79,12 +79,12 @@
       "BTC-USD|1d": {
         "state": "valid",
         "bars": 220,
-        "age_s": 76295,
+        "age_s": 77888,
         "last_bar_at": 1797897600,
         "expected_interval_s": 86400,
         "gaps": 0
       }
     }
   },
-  "checked_at": 1797973912
+  "checked_at": 1797975529
 }
