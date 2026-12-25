@@ -7,12 +7,12 @@
   "min_coverage": 0.8,
   "providers": {
     "yahoo": {
-      "ok": 1,
-      "failed": 17,
-      "lastLatencyMs": 59,
+      "ok": 0,
+      "failed": 18,
+      "lastLatencyMs": null,
       "lastError": "yahoo: rate-limit cooldown active after HTTP 429",
-      "lastOkAt": 1798158013,
-      "consecutiveFailures": 17
+      "lastOkAt": null,
+      "consecutiveFailures": 18
     },
     "yahoo_proxy:MGC=F": {
       "ok": 0,
@@ -41,9 +41,9 @@
     "binance": {
       "ok": 3,
       "failed": 0,
-      "lastLatencyMs": 787,
+      "lastLatencyMs": 779,
       "lastError": null,
-      "lastOkAt": 1798158089,
+      "lastOkAt": 1798159585,
       "consecutiveFailures": 0
     }
   },
@@ -56,22 +56,22 @@
         "state": "valid",
         "bars": 70,
         "age_s": 935,
-        "last_bar_at": 1798157106,
+        "last_bar_at": 1798158603,
         "expected_interval_s": 900,
         "gaps": 0
       },
       "BTC-USD|15m": {
         "state": "valid",
         "bars": 200,
-        "age_s": 382,
-        "last_bar_at": 1798157700,
+        "age_s": 78,
+        "last_bar_at": 1798159500,
         "expected_interval_s": 900,
         "gaps": 0
       },
       "BTC-USD|60m": {
         "state": "valid",
         "bars": 300,
-        "age_s": 1286,
+        "age_s": 2782,
         "last_bar_at": 1798156800,
         "expected_interval_s": 3600,
         "gaps": 0
@@ -79,12 +79,12 @@
       "BTC-USD|1d": {
         "state": "valid",
         "bars": 220,
-        "age_s": 1289,
+        "age_s": 2785,
         "last_bar_at": 1798156800,
         "expected_interval_s": 86400,
         "gaps": 0
       }
     }
   },
-  "checked_at": 1798158105
+  "checked_at": 1798159601
 }
