@@ -89,17 +89,23 @@ jobs:
           git commit -m "memory update [skip ci]"
 
           # Another scheduled/manual/dispatch run (or a maintainer) may have
-          # advanced main after checkout. Rebase this memory commit onto the
-          # newest main and retry a bounded number of times.
+          # advanced main after checkout. Rebase is unsafe here because
+          # data/memory.db is a binary file: two runs touching it always
+          # conflict. Instead, move the base to the newest origin/main with a
+          # mixed reset (working tree stays this run's newest memory), stage
+          # only data/ and commit. No remote history is overwritten and no
+          # non-memory file from another run is reverted.
           for attempt in 1 2 3; do
             echo "Synchronizing memory commit with origin/main (attempt ${attempt}/3)"
             git fetch --no-tags origin main
+            git reset --mixed FETCH_HEAD
 
-            if ! git rebase origin/main; then
-              git rebase --abort || true
-              echo "::error::Memory commit conflicts with newer remote data. No remote history was overwritten."
-              exit 1
+            git add data/
+            if git diff --cached --quiet; then
+              echo "Memory on origin/main already matches this run."
+              exit 0
             fi
+            git commit -m "memory update [skip ci]"
 
             if git push origin HEAD:main; then
               echo "Memory commit pushed successfully."
