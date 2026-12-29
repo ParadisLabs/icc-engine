@@ -41,9 +41,9 @@
     "binance": {
       "ok": 3,
       "failed": 0,
-      "lastLatencyMs": 695,
+      "lastLatencyMs": 693,
       "lastError": null,
-      "lastOkAt": 1798546885,
+      "lastOkAt": 1798548385,
       "consecutiveFailures": 0
     }
   },
@@ -56,22 +56,22 @@
         "state": "valid",
         "bars": 70,
         "age_s": 932,
-        "last_bar_at": 1798545907,
+        "last_bar_at": 1798547407,
         "expected_interval_s": 900,
         "gaps": 0
       },
       "BTC-USD|15m": {
         "state": "valid",
         "bars": 200,
-        "age_s": 379,
-        "last_bar_at": 1798546500,
+        "age_s": 79,
+        "last_bar_at": 1798548300,
         "expected_interval_s": 900,
         "gaps": 0
       },
       "BTC-USD|60m": {
         "state": "valid",
         "bars": 300,
-        "age_s": 1282,
+        "age_s": 2782,
         "last_bar_at": 1798545600,
         "expected_interval_s": 3600,
         "gaps": 0
@@ -79,12 +79,12 @@
       "BTC-USD|1d": {
         "state": "valid",
         "bars": 220,
-        "age_s": 44485,
+        "age_s": 45985,
         "last_bar_at": 1798502400,
         "expected_interval_s": 86400,
         "gaps": 0
       }
     }
   },
-  "checked_at": 1798546901
+  "checked_at": 1798548401
 }
