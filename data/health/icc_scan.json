@@ -7,12 +7,12 @@
   "min_coverage": 0.8,
   "providers": {
     "yahoo": {
-      "ok": 0,
-      "failed": 18,
-      "lastLatencyMs": null,
+      "ok": 1,
+      "failed": 17,
+      "lastLatencyMs": 55,
       "lastError": "yahoo: rate-limit cooldown active after HTTP 429",
-      "lastOkAt": null,
-      "consecutiveFailures": 18
+      "lastOkAt": 1798533035,
+      "consecutiveFailures": 14
     },
     "yahoo_proxy:MGC=F": {
       "ok": 0,
@@ -41,50 +41,58 @@
     "binance": {
       "ok": 3,
       "failed": 0,
-      "lastLatencyMs": 506,
+      "lastLatencyMs": 732,
       "lastError": null,
-      "lastOkAt": 1798531115,
+      "lastOkAt": 1798533089,
       "consecutiveFailures": 0
     }
   },
   "quality": {
     "counts": {
-      "valid": 4
+      "valid": 5
     },
     "series": {
+      "GBPUSD=X|15m": {
+        "state": "valid",
+        "bars": 354,
+        "age_s": 52,
+        "last_bar_at": 1798532983,
+        "expected_interval_s": 900,
+        "gaps": 4
+      },
       "^DJI|15m": {
         "state": "valid",
         "bars": 70,
-        "age_s": 934,
-        "last_bar_at": 1798530135,
+        "age_s": 931,
+        "last_bar_at": 1798532110,
         "expected_interval_s": 900,
         "gaps": 0
       },
       "BTC-USD|15m": {
         "state": "valid",
         "bars": 200,
-        "age_s": 808,
-        "last_bar_at": 1798530300,
+        "age_s": 83,
+        "last_bar_at": 1798533000,
         "expected_interval_s": 900,
         "gaps": 0
       },
       "BTC-USD|60m": {
         "state": "valid",
         "bars": 300,
-        "age_s": 3511,
-        "last_bar_at": 1798527600,
+        "age_s": 1886,
+        "last_bar_at": 1798531200,
         "expected_interval_s": 3600,
         "gaps": 0
       },
       "BTC-USD|1d": {
         "state": "valid",
         "bars": 220,
-        "age_s": 28715,
+        "age_s": 30689,
         "last_bar_at": 1798502400,
         "expected_interval_s": 86400,
         "gaps": 0
       }
     }
   },
-  "checked_at": 1798531131
+  "checked_at": 1798533105
 }
