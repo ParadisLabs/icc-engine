@@ -198,6 +198,59 @@ def with_fallback(attempts):
 
 
 # ---------------------------------------------------------------- Yahoo (primary)
+def yahoo_reader_history(code, interval, rng):
+    """Read the same Yahoo chart through Jina Reader's keyless HTTP proxy.
+
+    GitHub-hosted runners share IPs that Yahoo rate-limits, so the direct
+    provider answers 429 for every symbol except crypto (which has Binance).
+    Reader fetches from its own network path and returns the chart JSON inside
+    a short Markdown wrapper. Only a real parsed Yahoo payload is accepted; an
+    error or a non-JSON body raises so the next provider is tried.
+    """
+    query = urlencode({"interval": interval, "range": rng})
+    target = f"https://query1.finance.yahoo.com/v8/finance/chart/{code}?{query}"
+    url = "https://r.jina.ai/" + target
+    last = None
+    for attempt in range(2):
+        try:
+            request = urllib.request.Request(url, headers={
+                "User-Agent": UA,
+                "Accept": "text/plain",
+            })
+            with urllib.request.urlopen(request, timeout=25) as r:
+                body = r.read().decode("utf-8", "replace")
+            break
+        except Exception as e:  # noqa: BLE001
+            last = e
+            time.sleep(0.6 * (attempt + 1))
+    else:
+        raise RuntimeError(f"yahoo_reader: request failed for {code}: {last}")
+    start = body.find('{"chart"')
+    if start < 0:
+        start = body.find("{")
+    end = body.rfind("}")
+    if start < 0 or end <= start:
+        raise RuntimeError(f"yahoo_reader: no JSON payload for {code}")
+    try:
+        j = json.loads(body[start:end + 1])
+        res = j["chart"]["result"][0]
+        q = res["indicators"]["quote"][0]
+    except (ValueError, KeyError, IndexError, TypeError) as e:
+        raise RuntimeError(f"yahoo_reader: invalid chart payload for {code}: {e}") from e
+    out = []
+    for k, t in enumerate(res.get("timestamp", [])):
+        try:
+            o, h, l, c = q["open"][k], q["high"][k], q["low"][k], q["close"][k]
+        except (KeyError, IndexError, TypeError):
+            continue
+        if None in (o, h, l, c):
+            continue
+        out.append((float(t), float(o), float(h), float(l), float(c)))
+    if not out:
+        raise RuntimeError(f"yahoo_reader: no candles for {code}")
+    return out
+
+
 def yahoo_history(code, interval, rng):
     """Yahoo chart fallback with a process-wide cooldown after HTTP 429.
 
@@ -609,17 +662,24 @@ def fetch_candles(code, interval, rng, tries=1, minimum_bars=2):
                 _SOURCE_BY_KEY.pop(key, None)
 
     last = None
+    crypto = any(s in code.upper() for s in _YAHOO_CODE_TO_BINANCE)
     order = [("yahoo", lambda: yahoo_history(code, interval, rng))]
     if code in _OANDA_SYMBOLS and os.environ.get("OANDA_PRACTICE_TOKEN", "").strip():
         order.append(("oanda_practice", lambda: oanda_practice_history(code, interval, rng)))
+    if not crypto:
+        # Keyless reader route for the non-crypto instruments Yahoo rate-limits
+        # on the shared GitHub runner IP. Crypto keeps its direct Binance chain.
+        order.append(("yahoo_reader", lambda: yahoo_reader_history(code, interval, rng)))
     proxy = _YAHOO_PROXY_SYMBOLS.get(code)
     if proxy:
         order.append((f"yahoo_proxy:{proxy}", lambda: yahoo_history(proxy, interval, rng)))
-    if any(s in code.upper() for s in _YAHOO_CODE_TO_BINANCE):
+        order.append((f"yahoo_proxy:{proxy}", lambda: yahoo_reader_history(proxy, interval, rng)))
+    if crypto:
         # The official Binance data-only mirror supports both intraday and daily
         # klines. It is market data only; no account or order endpoints are used.
         order.append(("binance", lambda: binance_history(code, interval, rng)))
         order.append(("coingecko", lambda: coingecko_history(code, interval, rng)))
+        order.append(("yahoo_reader", lambda: yahoo_reader_history(code, interval, rng)))
     if interval == "1d":
         order.append(("stooq", lambda: stooq_history(code)))
     # Keyed research fallback, only when the operator configured it. It sits

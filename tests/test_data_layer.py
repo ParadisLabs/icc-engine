@@ -93,11 +93,64 @@ class DataLayerFallbackTests(unittest.TestCase):
         with patch.dict(os.environ, {"OANDA_PRACTICE_TOKEN": ""}):
             with (
                 patch.object(data_layer, "yahoo_history", side_effect=RuntimeError("provider unavailable")),
+                patch.object(data_layer, "yahoo_reader_history", side_effect=RuntimeError("reader unavailable")),
+                patch.object(data_layer, "stooq_history", side_effect=RuntimeError("stooq blocked")),
                 patch.object(data_layer, "oanda_practice_history") as oanda,
             ):
                 with self.assertRaisesRegex(RuntimeError, "all providers failed"):
-                    data_layer.fetch_candles("GC=F", "15m", "5d", tries=1)
+                    data_layer.fetch_candles("GC=F", "1d", "3mo", tries=1)
         oanda.assert_not_called()
+
+    def test_non_crypto_symbols_fall_back_to_keyless_reader_after_yahoo_429(self):
+        bars = [(time.time() - 1800, 2000.0, 2005.0, 1995.0, 2002.0),
+                (time.time() - 900, 2001.0, 2006.0, 1996.0, 2003.0)]
+        with (
+            patch.object(data_layer, "yahoo_history", side_effect=RuntimeError("HTTP 429")),
+            patch.object(data_layer, "yahoo_reader_history", return_value=bars) as reader,
+        ):
+            result = data_layer.fetch_candles("GC=F", "15m", "5d", tries=1)
+        self.assertEqual(result, bars)
+        reader.assert_called_once_with("GC=F", "15m", "5d")
+
+    def test_dow_stale_cash_uses_fresh_futures_reader_proxy(self):
+        stale = [(time.time() - 60000, 1.0, 2.0, 0.5, 1.5), (time.time() - 59000, 1.1, 2.1, 0.6, 1.6)]
+        fresh = [(time.time() - 1800, 100.0, 101.0, 99.0, 100.5),
+                 (time.time() - 900, 100.5, 102.0, 100.0, 101.5)]
+
+        def reader(code, interval, rng):
+            if code == "^DJI":
+                return stale
+            if code == "YM=F":
+                return fresh
+            raise AssertionError("unexpected reader code " + code)
+
+        with (
+            patch.object(data_layer, "yahoo_history", side_effect=RuntimeError("HTTP 429")),
+            patch.object(data_layer, "yahoo_reader_history", side_effect=reader) as mock_reader,
+        ):
+            result = data_layer.fetch_candles("^DJI", "15m", "5d", tries=1)
+        self.assertEqual(result, fresh)
+        self.assertEqual([call.args[0] for call in mock_reader.call_args_list], ["^DJI", "YM=F"])
+
+    def test_yahoo_reader_parses_markdown_wrapped_chart_json(self):
+        payload = {"chart": {"result": [{
+            "timestamp": [1700000000],
+            "indicators": {"quote": [{"open": [1.0], "high": [2.0], "low": [0.5], "close": [1.5]}]},
+        }]}}
+        body = "Title:\n\nURL Source: https://query1.finance.yahoo.com/\n\nMarkdown Content: " + json.dumps(payload)
+
+        class Response:
+            def __enter__(self):
+                return self
+            def __exit__(self, *_args):
+                return False
+            def read(self):
+                return body.encode("utf-8")
+
+        with patch.object(data_layer.urllib.request, "urlopen", return_value=Response()) as request:
+            bars = data_layer.yahoo_reader_history("GC=F", "15m", "5d")
+        self.assertIn("https://r.jina.ai/https://query1.finance.yahoo.com/v8/finance/chart/GC=F", request.call_args.args[0].full_url)
+        self.assertEqual(bars, [(1700000000.0, 1.0, 2.0, 0.5, 1.5)])
 
 
 if __name__ == "__main__":
