@@ -195,7 +195,7 @@ def send_unified(con, lane, sym, d, zone, f, bar_ts=None):
 # ---------------- symbol scan ----------------
 def scan_symbol(con, sym, st):
     cfg = config.SYMBOLS[sym]
-    h1 = engine.fetch_chart(cfg["yahoo"], "60m", "2mo")
+    h1 = engine.fetch_chart(cfg["yahoo"], "60m", "1mo")
     if len(h1) < 120: return
     if time.time() - h1[-1][0] > BAR_MAX_AGE: return
     h1 = h1[:-1]

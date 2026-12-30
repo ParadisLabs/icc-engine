@@ -2,8 +2,10 @@
 import json
 import os
 import sys
+import tempfile
 import time
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 ENGINE_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "engine")
@@ -14,6 +16,12 @@ import data_layer  # noqa: E402
 
 class DataLayerFallbackTests(unittest.TestCase):
     def setUp(self):
+        self._tmpdir = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmpdir.cleanup)
+        cache_patch = patch.object(data_layer, "_CACHE_FILE", Path(self._tmpdir.name) / "candles.json")
+        cache_patch.start()
+        self.addCleanup(cache_patch.stop)
+        data_layer._disk_loaded = False
         data_layer._cache.clear()
         data_layer._YAHOO_COOLDOWN_UNTIL = 0.0
         data_layer._OANDA_COOLDOWN_UNTIL = 0.0
@@ -93,7 +101,7 @@ class DataLayerFallbackTests(unittest.TestCase):
         with patch.dict(os.environ, {"OANDA_PRACTICE_TOKEN": ""}):
             with (
                 patch.object(data_layer, "yahoo_history", side_effect=RuntimeError("provider unavailable")),
-                patch.object(data_layer, "yahoo_reader_history", side_effect=RuntimeError("reader unavailable")),
+                patch.object(data_layer, "cnbc_history", side_effect=RuntimeError("cnbc unavailable")),
                 patch.object(data_layer, "stooq_history", side_effect=RuntimeError("stooq blocked")),
                 patch.object(data_layer, "oanda_practice_history") as oanda,
             ):
@@ -101,57 +109,64 @@ class DataLayerFallbackTests(unittest.TestCase):
                     data_layer.fetch_candles("GC=F", "1d", "3mo", tries=1)
         oanda.assert_not_called()
 
-    def test_non_crypto_symbols_fall_back_to_keyless_reader_after_yahoo_429(self):
+    def test_non_crypto_symbols_fall_back_to_cnbc_after_yahoo_429(self):
         bars = [(time.time() - 1800, 2000.0, 2005.0, 1995.0, 2002.0),
                 (time.time() - 900, 2001.0, 2006.0, 1996.0, 2003.0)]
         with (
             patch.object(data_layer, "yahoo_history", side_effect=RuntimeError("HTTP 429")),
-            patch.object(data_layer, "yahoo_reader_history", return_value=bars) as reader,
+            patch.object(data_layer, "cnbc_history", return_value=bars) as cnbc,
         ):
             result = data_layer.fetch_candles("GC=F", "15m", "5d", tries=1)
         self.assertEqual(result, bars)
-        reader.assert_called_once_with("GC=F", "15m", "5d")
+        self.assertEqual(data_layer.series_source("GC=F", "15m", "5d"), "cnbc")
+        cnbc.assert_called_once_with("GC=F", "15m", "5d")
 
-    def test_dow_stale_cash_uses_fresh_futures_reader_proxy(self):
+    def test_dow_stale_cash_uses_fresh_futures_cnbc_proxy(self):
         stale = [(time.time() - 60000, 1.0, 2.0, 0.5, 1.5), (time.time() - 59000, 1.1, 2.1, 0.6, 1.6)]
         fresh = [(time.time() - 1800, 100.0, 101.0, 99.0, 100.5),
                  (time.time() - 900, 100.5, 102.0, 100.0, 101.5)]
 
-        def reader(code, interval, rng):
+        def provider(code, interval, rng):
             if code == "^DJI":
                 return stale
             if code == "YM=F":
                 return fresh
-            raise AssertionError("unexpected reader code " + code)
+            raise AssertionError("unexpected provider code " + code)
 
         with (
             patch.object(data_layer, "yahoo_history", side_effect=RuntimeError("HTTP 429")),
-            patch.object(data_layer, "yahoo_reader_history", side_effect=reader) as mock_reader,
+            patch.object(data_layer, "cnbc_history", side_effect=provider) as mock_cnbc,
         ):
             result = data_layer.fetch_candles("^DJI", "15m", "5d", tries=1)
         self.assertEqual(result, fresh)
-        self.assertEqual([call.args[0] for call in mock_reader.call_args_list], ["^DJI", "YM=F"])
+        self.assertEqual([call.args[0] for call in mock_cnbc.call_args_list], ["^DJI", "YM=F"])
+        self.assertEqual(data_layer.series_source("^DJI", "15m", "5d"), "cnbc_proxy:.DJI")
 
-    def test_yahoo_reader_parses_markdown_wrapped_chart_json(self):
-        payload = {"chart": {"result": [{
-            "timestamp": [1700000000],
-            "indicators": {"quote": [{"open": [1.0], "high": [2.0], "low": [0.5], "close": [1.5]}]},
-        }]}}
-        body = "Title:\n\nURL Source: https://query1.finance.yahoo.com/\n\nMarkdown Content: " + json.dumps(payload)
+    def test_cnbc_history_aggregates_five_minute_bars_into_fifteen_minute(self):
+        t0 = (1_700_000_000 // 900) * 900 * 1000  # aligned to a 15m UTC bucket
+        payload = {"barData": {"priceBars": [
+            {"tradeTimeinMills": t0, "open": "1", "high": "2", "low": "0.5", "close": "1.5"},
+            {"tradeTimeinMills": t0 + 300000, "open": "1.5", "high": "3", "low": "1", "close": "2"},
+            {"tradeTimeinMills": t0 + 600000, "open": "2", "high": "4", "low": "1.5", "close": "3"},
+            {"tradeTimeinMills": t0 + 900000, "open": "3", "high": "3.5", "low": "2", "close": "2.5"},
+        ]}}
+        with patch.object(data_layer, "_http", return_value=json.dumps(payload)) as http:
+            bars = data_layer.cnbc_history("GC=F", "15m", "5d")
+        self.assertIn("ts-api.cnbc.com/harmony/app/charts/5D.json?symbol=%40GC.1", http.call_args.args[0])
+        self.assertEqual(len(bars), 2)
+        self.assertEqual(bars[0][1:], (1.0, 4.0, 0.5, 3.0))
+        self.assertEqual(bars[1][1:], (3.0, 3.5, 2.0, 2.5))
+        self.assertEqual(bars[0][0] % 900, 0)
+        self.assertEqual(bars[1][0] - bars[0][0], 900.0)
 
-        class Response:
-            def __enter__(self):
-                return self
-            def __exit__(self, *_args):
-                return False
-            def read(self):
-                return body.encode("utf-8")
-
-        with patch.object(data_layer.urllib.request, "urlopen", return_value=Response()) as request:
-            bars = data_layer.yahoo_reader_history("GC=F", "15m", "5d")
-        self.assertIn("https://r.jina.ai/https://query1.finance.yahoo.com/v8/finance/chart/GC=F", request.call_args.args[0].full_url)
-        self.assertEqual(bars, [(1700000000.0, 1.0, 2.0, 0.5, 1.5)])
-
+    def test_cnbc_history_maps_daily_bars_without_resampling(self):
+        payload = {"barData": {"priceBars": [
+            {"tradeTimeinMills": 1798520400000, "open": "100", "high": "110", "low": "90", "close": "105"},
+        ]}}
+        with patch.object(data_layer, "_http", return_value=json.dumps(payload)) as http:
+            bars = data_layer.cnbc_history("^DJI", "1d", "1mo")
+        self.assertIn("/charts/1M.json?symbol=.DJI", http.call_args.args[0])
+        self.assertEqual(bars, [(1798520400.0, 100.0, 110.0, 90.0, 105.0)])
 
 if __name__ == "__main__":
     unittest.main()
