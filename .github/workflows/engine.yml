@@ -13,6 +13,10 @@ on:
   repository_dispatch:
     types: [icc.run, opshub.run]
 
+concurrency:
+  group: icc-engine-scan
+  cancel-in-progress: false
+
 permissions:
   contents: write
 

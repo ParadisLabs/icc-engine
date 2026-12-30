@@ -21,7 +21,7 @@ import os
 import random
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 import threading
 import time
 import urllib.request
@@ -198,57 +198,88 @@ def with_fallback(attempts):
 
 
 # ---------------------------------------------------------------- Yahoo (primary)
-def yahoo_reader_history(code, interval, rng):
-    """Read the same Yahoo chart through Jina Reader's keyless HTTP proxy.
+# CNBC's public chart endpoint is keyless and works from GitHub's hosted
+# runners, where Yahoo rate-limits the shared IP and Jina Reader blocks
+# anonymous cloud requests. Its cash-index/continuous-futures symbols cover
+# every non-crypto instrument in config.SYMBOLS.
+_CNBC_SYMBOLS = {
+    "GC=F": "@GC.1",
+    "MGC=F": "@GC.1",
+    "GBPUSD=X": "GBP=",
+    "^DJI": ".DJI",
+    "YM=F": ".DJI",
+    "NQ=F": ".NDX",
+    "CL=F": "@CL.1",
+}
+# Cash indices stop printing intraday outside regular hours, but their ETFs
+# trade premarket/after-hours. Used only after the index, futures proxy and
+# primary CNBC symbol are unavailable or stale.
+_CNBC_ETF_PROXIES = {"^DJI": "DIA", "YM=F": "DIA", "NQ=F": "QQQ"}
 
-    GitHub-hosted runners share IPs that Yahoo rate-limits, so the direct
-    provider answers 429 for every symbol except crypto (which has Binance).
-    Reader fetches from its own network path and returns the chart JSON inside
-    a short Markdown wrapper. Only a real parsed Yahoo payload is accepted; an
-    error or a non-JSON body raises so the next provider is tried.
-    """
-    query = urlencode({"interval": interval, "range": rng})
-    target = f"https://query1.finance.yahoo.com/v8/finance/chart/{code}?{query}"
-    url = "https://r.jina.ai/" + target
-    last = None
-    for attempt in range(2):
-        try:
-            request = urllib.request.Request(url, headers={
-                "User-Agent": UA,
-                "Accept": "text/plain",
-            })
-            with urllib.request.urlopen(request, timeout=25) as r:
-                body = r.read().decode("utf-8", "replace")
-            break
-        except Exception as e:  # noqa: BLE001
-            last = e
-            time.sleep(0.6 * (attempt + 1))
-    else:
-        raise RuntimeError(f"yahoo_reader: request failed for {code}: {last}")
-    start = body.find('{"chart"')
-    if start < 0:
-        start = body.find("{")
-    end = body.rfind("}")
-    if start < 0 or end <= start:
-        raise RuntimeError(f"yahoo_reader: no JSON payload for {code}")
+
+def _cnbc_rows(payload):
+    """Parse CNBC priceBars into normalized (ts, o, h, l, c) rows."""
     try:
-        j = json.loads(body[start:end + 1])
-        res = j["chart"]["result"][0]
-        q = res["indicators"]["quote"][0]
-    except (ValueError, KeyError, IndexError, TypeError) as e:
-        raise RuntimeError(f"yahoo_reader: invalid chart payload for {code}: {e}") from e
+        j = json.loads(payload)
+        rows = (j.get("barData") or {}).get("priceBars") or []
+    except (ValueError, TypeError, AttributeError) as e:
+        raise RuntimeError(f"cnbc: invalid chart payload: {e}") from e
     out = []
-    for k, t in enumerate(res.get("timestamp", [])):
+    for row in rows:
         try:
-            o, h, l, c = q["open"][k], q["high"][k], q["low"][k], q["close"][k]
-        except (KeyError, IndexError, TypeError):
+            ts = float(row["tradeTimeinMills"]) / 1000.0
+            o, h, l, c = (float(row[k]) for k in ("open", "high", "low", "close"))
+        except (KeyError, TypeError, ValueError):
             continue
-        if None in (o, h, l, c):
+        if min(o, h, l, c) <= 0 or h < l:
             continue
-        out.append((float(t), float(o), float(h), float(l), float(c)))
+        out.append((ts, o, h, l, c))
     if not out:
-        raise RuntimeError(f"yahoo_reader: no candles for {code}")
+        raise RuntimeError("cnbc: no usable candles")
+    return sorted(out, key=lambda x: x[0])
+
+
+def _cnbc_resample(rows, interval):
+    """Aggregate CNBC 5-minute bars into the requested intraday interval."""
+    if interval == "1d":
+        return rows
+    step = int(_INTERVAL_SECONDS.get(interval, 0))
+    if not step:
+        raise RuntimeError(f"cnbc: unsupported interval {interval}")
+    agg = []
+    for ts, o, h, l, c in rows:
+        bucket = float(int(ts // step) * step)
+        if agg and agg[-1][0] == bucket:
+            _, po, ph, pl, _ = agg[-1]
+            agg[-1] = (bucket, po, max(ph, h), min(pl, l), c)
+        else:
+            agg.append((bucket, o, h, l, c))
+    return agg
+
+
+def _cnbc_history_symbol(symbol, interval):
+    chart_range = "1M" if interval == "1d" else "5D"
+    url = (f"https://ts-api.cnbc.com/harmony/app/charts/{chart_range}.json"
+           f"?symbol={quote(symbol, safe='')}&offers=false")
+    payload = _http(url, timeout=20)
+    rows = _cnbc_rows(payload)
+    out = _cnbc_resample(rows, interval)
+    if not out:
+        raise RuntimeError(f"cnbc: no candles for {symbol}")
     return out
+
+
+def cnbc_history(code, interval, rng):
+    """Keyless fallback for non-crypto symbols via CNBC's chart API.
+
+    1d uses CNBC's daily (1M range) bars. 15m/60m use CNBC's 5-day 5-minute
+    bars and aggregate them into aligned buckets. No synthetic bars are made;
+    stale/closed-market series are rejected by the same fetch validation.
+    """
+    symbol = _CNBC_SYMBOLS.get(code)
+    if not symbol:
+        raise RuntimeError(f"cnbc: symbol not mapped: {code}")
+    return _cnbc_history_symbol(symbol, interval)
 
 
 def yahoo_history(code, interval, rng):
@@ -638,9 +669,10 @@ def fetch_candles(code, interval, rng, tries=1, minimum_bars=2):
     """Old fetch_chart contract: (code, interval, range) → candles, newest last.
 
     Fallback chain per OpenTerminal's registry.withFallback():
-      intraday: Yahoo → OANDA practice (XAUUSD/GBPUSD, if configured) → Binance(crypto)
-                → CoinGecko(crypto)
-      daily:    Yahoo → OANDA practice → Binance(crypto) → CoinGecko(crypto) → Stooq
+      intraday: Yahoo → OANDA practice (XAUUSD/GBPUSD, if configured) → CNBC
+                → Yahoo futures proxy → CNBC proxy → Binance(crypto) → CoinGecko(crypto)
+      daily:    Yahoo → OANDA practice → CNBC → Yahoo futures proxy → CNBC proxy
+                → Binance(crypto) → CoinGecko(crypto) → Stooq
     Yahoo retries are deliberately bounded; after a 429, query1/query2 are
     treated as one rate-limited provider for the remainder of this process.
     Fresh candles are also written to data/cache/candles.json, so a provider
@@ -667,19 +699,22 @@ def fetch_candles(code, interval, rng, tries=1, minimum_bars=2):
     if code in _OANDA_SYMBOLS and os.environ.get("OANDA_PRACTICE_TOKEN", "").strip():
         order.append(("oanda_practice", lambda: oanda_practice_history(code, interval, rng)))
     if not crypto:
-        # Keyless reader route for the non-crypto instruments Yahoo rate-limits
+        # Keyless CNBC route for the non-crypto instruments Yahoo rate-limits
         # on the shared GitHub runner IP. Crypto keeps its direct Binance chain.
-        order.append(("yahoo_reader", lambda: yahoo_reader_history(code, interval, rng)))
+        order.append(("cnbc", lambda: cnbc_history(code, interval, rng)))
     proxy = _YAHOO_PROXY_SYMBOLS.get(code)
     if proxy:
         order.append((f"yahoo_proxy:{proxy}", lambda: yahoo_history(proxy, interval, rng)))
-        order.append((f"yahoo_proxy:{proxy}", lambda: yahoo_reader_history(proxy, interval, rng)))
+        if proxy in _CNBC_SYMBOLS:
+            order.append((f"cnbc_proxy:{_CNBC_SYMBOLS[proxy]}", lambda: cnbc_history(proxy, interval, rng)))
+    etf_proxy = _CNBC_ETF_PROXIES.get(code)
+    if etf_proxy:
+        order.append((f"cnbc_etf:{etf_proxy}", lambda: _cnbc_history_symbol(etf_proxy, interval)))
     if crypto:
         # The official Binance data-only mirror supports both intraday and daily
         # klines. It is market data only; no account or order endpoints are used.
         order.append(("binance", lambda: binance_history(code, interval, rng)))
         order.append(("coingecko", lambda: coingecko_history(code, interval, rng)))
-        order.append(("yahoo_reader", lambda: yahoo_reader_history(code, interval, rng)))
     if interval == "1d":
         order.append(("stooq", lambda: stooq_history(code)))
     # Keyed research fallback, only when the operator configured it. It sits
