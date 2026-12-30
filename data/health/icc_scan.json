@@ -1,179 +1,90 @@
 {
-  "state": "pass",
-  "message": "ICC health gate: PASS \u2014 all 6/6 symbols usable",
-  "analysed": 6,
+  "state": "blocked",
+  "message": "ICC health gate: BLOCKED \u2014 upstream market data was unavailable for 5/6 symbols (rate limit, timeout or no credential). This is not a healthy scan; configure a read-only market-data source such as OANDA_PRACTICE_TOKEN.",
+  "analysed": 1,
   "total": 6,
-  "coverage": 1.0,
+  "coverage": 0.167,
   "min_coverage": 0.8,
   "providers": {
     "yahoo": {
-      "ok": 18,
-      "failed": 0,
-      "lastLatencyMs": 112,
-      "lastError": null,
-      "lastOkAt": 1798597836,
-      "consecutiveFailures": 0
+      "ok": 0,
+      "failed": 18,
+      "lastLatencyMs": null,
+      "lastError": "yahoo: rate-limit cooldown active after HTTP 429",
+      "lastOkAt": null,
+      "consecutiveFailures": 18
+    },
+    "yahoo_proxy:MGC=F": {
+      "ok": 0,
+      "failed": 3,
+      "lastLatencyMs": null,
+      "lastError": "yahoo: rate-limit cooldown active after HTTP 429",
+      "lastOkAt": null,
+      "consecutiveFailures": 3
+    },
+    "stooq": {
+      "ok": 0,
+      "failed": 6,
+      "lastLatencyMs": null,
+      "lastError": "stooq: bot challenge \u2014 provider blocks automated access",
+      "lastOkAt": null,
+      "consecutiveFailures": 6
     },
     "yahoo_proxy:YM=F": {
-      "ok": 1,
+      "ok": 0,
+      "failed": 2,
+      "lastLatencyMs": null,
+      "lastError": "yahoo: rate-limit cooldown active after HTTP 429",
+      "lastOkAt": null,
+      "consecutiveFailures": 2
+    },
+    "binance": {
+      "ok": 3,
       "failed": 0,
-      "lastLatencyMs": 154,
+      "lastLatencyMs": 507,
       "lastError": null,
-      "lastOkAt": 1798597822,
+      "lastOkAt": 1798599146,
       "consecutiveFailures": 0
     }
   },
   "quality": {
     "counts": {
-      "valid": 17,
-      "delayed": 1
+      "valid": 4
     },
     "series": {
-      "GC=F|15m": {
-        "state": "valid",
-        "bars": 306,
-        "age_s": 607,
-        "last_bar_at": 1798597204,
-        "expected_interval_s": 900,
-        "gaps": 5
-      },
-      "GC=F|60m": {
-        "state": "valid",
-        "bars": 473,
-        "age_s": 608,
-        "last_bar_at": 1798597204,
-        "expected_interval_s": 3600,
-        "gaps": 5
-      },
-      "GC=F|1d": {
-        "state": "valid",
-        "bars": 65,
-        "age_s": 610,
-        "last_bar_at": 1798597204,
-        "expected_interval_s": 86400,
-        "gaps": 13
-      },
-      "GBPUSD=X|15m": {
-        "state": "valid",
-        "bars": 330,
-        "age_s": 31,
-        "last_bar_at": 1798597785,
-        "expected_interval_s": 900,
-        "gaps": 4
-      },
-      "GBPUSD=X|60m": {
-        "state": "valid",
-        "bars": 512,
-        "age_s": 33,
-        "last_bar_at": 1798597785,
-        "expected_interval_s": 3600,
-        "gaps": 5
-      },
-      "GBPUSD=X|1d": {
-        "state": "valid",
-        "bars": 60,
-        "age_s": 9019,
-        "last_bar_at": 1798588800,
-        "expected_interval_s": 86400,
-        "gaps": 13
-      },
       "^DJI|15m": {
         "state": "valid",
         "bars": 70,
-        "age_s": 912,
-        "last_bar_at": 1798596907,
+        "age_s": 932,
+        "last_bar_at": 1798598168,
         "expected_interval_s": 900,
         "gaps": 0
       },
-      "^DJI|60m": {
-        "state": "valid",
-        "bars": 473,
-        "age_s": 610,
-        "last_bar_at": 1798597212,
-        "expected_interval_s": 3600,
-        "gaps": 5
-      },
-      "^DJI|1d": {
-        "state": "valid",
-        "bars": 63,
-        "age_s": 43224,
-        "last_bar_at": 1798554600,
-        "expected_interval_s": 86400,
-        "gaps": 13
-      },
-      "NQ=F|15m": {
-        "state": "valid",
-        "bars": 306,
-        "age_s": 605,
-        "last_bar_at": 1798597220,
-        "expected_interval_s": 900,
-        "gaps": 5
-      },
-      "NQ=F|60m": {
-        "state": "valid",
-        "bars": 474,
-        "age_s": 606,
-        "last_bar_at": 1798597220,
-        "expected_interval_s": 3600,
-        "gaps": 5
-      },
-      "NQ=F|1d": {
-        "state": "valid",
-        "bars": 65,
-        "age_s": 602,
-        "last_bar_at": 1798597226,
-        "expected_interval_s": 86400,
-        "gaps": 13
-      },
-      "CL=F|15m": {
-        "state": "valid",
-        "bars": 306,
-        "age_s": 644,
-        "last_bar_at": 1798597185,
-        "expected_interval_s": 900,
-        "gaps": 5
-      },
-      "CL=F|60m": {
-        "state": "valid",
-        "bars": 474,
-        "age_s": 646,
-        "last_bar_at": 1798597185,
-        "expected_interval_s": 3600,
-        "gaps": 5
-      },
-      "CL=F|1d": {
-        "state": "valid",
-        "bars": 65,
-        "age_s": 647,
-        "last_bar_at": 1798597185,
-        "expected_interval_s": 86400,
-        "gaps": 13
-      },
       "BTC-USD|15m": {
         "state": "valid",
-        "bars": 395,
-        "age_s": 35,
-        "last_bar_at": 1798597798,
+        "bars": 200,
+        "age_s": 439,
+        "last_bar_at": 1798598700,
         "expected_interval_s": 900,
         "gaps": 0
       },
       "BTC-USD|60m": {
         "state": "valid",
-        "bars": 722,
-        "age_s": 36,
-        "last_bar_at": 1798597798,
+        "bars": 300,
+        "age_s": 3143,
+        "last_bar_at": 1798596000,
         "expected_interval_s": 3600,
         "gaps": 0
       },
       "BTC-USD|1d": {
-        "state": "delayed",
-        "bars": 90,
-        "age_s": 181836,
-        "last_bar_at": 1798416000,
+        "state": "valid",
+        "bars": 220,
+        "age_s": 10346,
+        "last_bar_at": 1798588800,
         "expected_interval_s": 86400,
         "gaps": 0
       }
     }
   },
-  "checked_at": 1798597836
+  "checked_at": 1798599162
 }
