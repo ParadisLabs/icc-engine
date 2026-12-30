@@ -133,6 +133,7 @@ class TwelveDataTests(unittest.TestCase):
         with patch.dict(os.environ, {"TWELVEDATA_API_KEY": ""}):
             with (
                 patch.object(data_layer, "yahoo_history", side_effect=RuntimeError("provider unavailable")),
+                patch.object(data_layer, "yahoo_reader_history", side_effect=RuntimeError("reader unavailable")),
                 patch.object(data_layer, "twelvedata_history") as twelve,
             ):
                 with self.assertRaisesRegex(RuntimeError, "all providers failed"):
@@ -144,6 +145,7 @@ class TwelveDataTests(unittest.TestCase):
         with patch.dict(os.environ, {"TWELVEDATA_API_KEY": "test-key"}):
             with (
                 patch.object(data_layer, "yahoo_history", side_effect=RuntimeError("HTTP 429")),
+                patch.object(data_layer, "yahoo_reader_history", side_effect=RuntimeError("reader unavailable")),
                 patch.object(data_layer, "twelvedata_history", return_value=bars) as twelve,
             ):
                 result = data_layer.fetch_candles("GC=F", "15m", "5d", tries=1)
@@ -167,12 +169,15 @@ class TwelveDataTests(unittest.TestCase):
             for i in range(70)
         ]
         with patch.dict(os.environ, {"OANDA_PRACTICE_TOKEN": "", "TWELVEDATA_API_KEY": ""}):
-            with patch.object(
-                data_layer, "yahoo_history",
-                side_effect=lambda code, interval, rng: (
-                    [(now - 1800, 2000.0, 2005.0, 1995.0, 2002.0)]
-                    if code == "GC=F" else fresh
+            with (
+                patch.object(
+                    data_layer, "yahoo_history",
+                    side_effect=lambda code, interval, rng: (
+                        [(now - 1800, 2000.0, 2005.0, 1995.0, 2002.0)]
+                        if code == "GC=F" else fresh
+                    ),
                 ),
+                patch.object(data_layer, "yahoo_reader_history", side_effect=RuntimeError("reader unavailable")),
             ):
                 result = data_layer.fetch_candles("GC=F", "15m", "5d", minimum_bars=60)
         self.assertEqual(len(result), 70)
@@ -190,9 +195,12 @@ class TwelveDataTests(unittest.TestCase):
             for i in range(70)
         ]
         with patch.dict(os.environ, {"OANDA_PRACTICE_TOKEN": "", "TWELVEDATA_API_KEY": ""}):
-            with patch.object(
-                data_layer, "yahoo_history",
-                side_effect=lambda code, interval, rng: stale if code == "^DJI" else fresh,
+            with (
+                patch.object(
+                    data_layer, "yahoo_history",
+                    side_effect=lambda code, interval, rng: stale if code == "^DJI" else fresh,
+                ),
+                patch.object(data_layer, "yahoo_reader_history", side_effect=RuntimeError("reader unavailable")),
             ):
                 result = data_layer.fetch_candles("^DJI", "15m", "5d", minimum_bars=60)
         self.assertEqual(len(result), 70)
@@ -202,7 +210,10 @@ class TwelveDataTests(unittest.TestCase):
         now = time.time()
         one = [(now - 900, 1.0, 2.0, 0.5, 1.5)]
         with patch.dict(os.environ, {"OANDA_PRACTICE_TOKEN": "", "TWELVEDATA_API_KEY": ""}):
-            with patch.object(data_layer, "yahoo_history", return_value=one):
+            with (
+                patch.object(data_layer, "yahoo_history", return_value=one),
+                patch.object(data_layer, "yahoo_reader_history", side_effect=RuntimeError("reader unavailable")),
+            ):
                 with self.assertRaisesRegex(RuntimeError, "all providers failed"):
                     data_layer.fetch_candles("CL=F", "15m", "5d", minimum_bars=60)
         self.assertNotIn("CL=F|15m|5d", data_layer._cache)
