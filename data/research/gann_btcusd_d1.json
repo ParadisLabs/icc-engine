@@ -1,0 +1,436 @@
+{
+  "generated_at": 1798907139,
+  "symbol": "BTCUSD",
+  "mode": "research_shadow_paper",
+  "execution_enabled": false,
+  "detection_timeframes": [
+    "D1"
+  ],
+  "primary_timeframe": "D1",
+  "analysis": {
+    "D1": {
+      "symbol": "BTCUSD",
+      "timeframe": "D1",
+      "generated_at": 1798907139,
+      "mode": "research_shadow_paper",
+      "execution_enabled": false,
+      "current_price": 46812.42,
+      "provider": "binance",
+      "data_state": "DELAYED",
+      "freshness_s": 59139,
+      "latest_candle_ts": 1798848000.0,
+      "bars": 1000,
+      "confirmation_status": "confirmed",
+      "confirmation_delay_bars": 2,
+      "swings": {
+        "high": {
+          "kind": "high",
+          "index": 997,
+          "ts": 1798675200.0,
+          "time_utc": "2026-12-31T00:00:00Z",
+          "price": 51691.63,
+          "confirmed_index": 999,
+          "confirmed_ts": 1798848000.0,
+          "confirmed_time_utc": "2027-01-02T00:00:00Z",
+          "confirmed": true,
+          "source": "confirmed_pivot"
+        },
+        "low": {
+          "kind": "low",
+          "index": 994,
+          "ts": 1798416000.0,
+          "time_utc": "2026-12-28T00:00:00Z",
+          "price": 47676.34,
+          "confirmed_index": 996,
+          "confirmed_ts": 1798588800.0,
+          "confirmed_time_utc": "2026-12-30T00:00:00Z",
+          "confirmed": true,
+          "source": "confirmed_pivot"
+        },
+        "detection_timeframe": "D1",
+        "left_bars": 2,
+        "right_bars": 2,
+        "atr_period": 14,
+        "min_prominence_atr": 0.5,
+        "min_separation_bars": 3
+      },
+      "pivot_timestamps": {
+        "high": {
+          "ts": 1798675200.0,
+          "time_utc": "2026-12-31T00:00:00Z"
+        },
+        "low": {
+          "ts": 1798416000.0,
+          "time_utc": "2026-12-28T00:00:00Z"
+        }
+      },
+      "angle": {
+        "buy": {
+          "value": null,
+          "valid": false,
+          "reason": "price is below the confirmed swing low; BUY angle would be negative"
+        },
+        "sell": {
+          "value": 1979.307595,
+          "valid": true,
+          "reason": "",
+          "swing_high": 51691.63
+        }
+      },
+      "nearest_angle": {
+        "sell": {
+          "angle": 360.0,
+          "distance_degrees": 1619.3076,
+          "theta": 1979.3076,
+          "reached": true,
+          "next_angle": 360.0
+        }
+      },
+      "projected_levels": {
+        "owner_formula": {
+          "buy": [
+            {
+              "angle": 22.5,
+              "price": 51634.806142,
+              "distance": 4822.386142,
+              "distance_pct": 10.3015,
+              "valid": false,
+              "reason": "projected BUY level is at or below the supplied anchor (direction mismatch between anchor and side)"
+            },
+            {
+              "angle": 45.0,
+              "price": 51578.013533,
+              "distance": 4765.593533,
+              "distance_pct": 10.1802,
+              "valid": false,
+              "reason": "projected BUY level is at or below the supplied anchor (direction mismatch between anchor and side)"
+            },
+            {
+              "angle": 90.0,
+              "price": 51464.522066,
+              "distance": 4652.102066,
+              "distance_pct": 9.9378,
+              "valid": false,
+              "reason": "projected BUY level is at or below the supplied anchor (direction mismatch between anchor and side)"
+            },
+            {
+              "angle": 135.0,
+              "price": 51351.1556,
+              "distance": 4538.7356,
+              "distance_pct": 9.6956,
+              "valid": false,
+              "reason": "projected BUY level is at or below the supplied anchor (direction mismatch between anchor and side)"
+            },
+            {
+              "angle": 180.0,
+              "price": 51237.914133,
+              "distance": 4425.494133,
+              "distance_pct": 9.4537,
+              "valid": false,
+              "reason": "projected BUY level is at or below the supplied anchor (direction mismatch between anchor and side)"
+            },
+            {
+              "angle": 225.0,
+              "price": 51124.797666,
+              "distance": 4312.377666,
+              "distance_pct": 9.212,
+              "valid": false,
+              "reason": "projected BUY level is at or below the supplied anchor (direction mismatch between anchor and side)"
+            },
+            {
+              "angle": 270.0,
+              "price": 51011.806199,
+              "distance": 4199.386199,
+              "distance_pct": 8.9707,
+              "valid": false,
+              "reason": "projected BUY level is at or below the supplied anchor (direction mismatch between anchor and side)"
+            },
+            {
+              "angle": 360.0,
+              "price": 50786.198265,
+              "distance": 3973.778265,
+              "distance_pct": 8.4887,
+              "valid": false,
+              "reason": "projected BUY level is at or below the supplied anchor (direction mismatch between anchor and side)"
+            }
+          ],
+          "sell": [
+            {
+              "angle": 22.5,
+              "price": 47730.942906,
+              "distance": 918.522906,
+              "distance_pct": 1.9621,
+              "valid": false,
+              "reason": "projected SELL level is at or above the supplied anchor (direction mismatch between anchor and side)"
+            },
+            {
+              "angle": 45.0,
+              "price": 47785.577062,
+              "distance": 973.157062,
+              "distance_pct": 2.0788,
+              "valid": false,
+              "reason": "projected SELL level is at or above the supplied anchor (direction mismatch between anchor and side)"
+            },
+            {
+              "angle": 90.0,
+              "price": 47894.939124,
+              "distance": 1082.519124,
+              "distance_pct": 2.3125,
+              "valid": false,
+              "reason": "projected SELL level is at or above the supplied anchor (direction mismatch between anchor and side)"
+            },
+            {
+              "angle": 135.0,
+              "price": 48004.426186,
+              "distance": 1192.006186,
+              "distance_pct": 2.5463,
+              "valid": false,
+              "reason": "projected SELL level is at or above the supplied anchor (direction mismatch between anchor and side)"
+            },
+            {
+              "angle": 180.0,
+              "price": 48114.038248,
+              "distance": 1301.618248,
+              "distance_pct": 2.7805,
+              "valid": false,
+              "reason": "projected SELL level is at or above the supplied anchor (direction mismatch between anchor and side)"
+            },
+            {
+              "angle": 225.0,
+              "price": 48223.77531,
+              "distance": 1411.35531,
+              "distance_pct": 3.0149,
+              "valid": false,
+              "reason": "projected SELL level is at or above the supplied anchor (direction mismatch between anchor and side)"
+            },
+            {
+              "angle": 270.0,
+              "price": 48333.637372,
+              "distance": 1521.217372,
+              "distance_pct": 3.2496,
+              "valid": false,
+              "reason": "projected SELL level is at or above the supplied anchor (direction mismatch between anchor and side)"
+            },
+            {
+              "angle": 360.0,
+              "price": 48553.736496,
+              "distance": 1741.316496,
+              "distance_pct": 3.7198,
+              "valid": false,
+              "reason": "projected SELL level is at or above the supplied anchor (direction mismatch between anchor and side)"
+            }
+          ],
+          "formula": {
+            "buy": "(sqrt(H) - T/180)^2",
+            "sell": "(sqrt(L) + T/180)^2"
+          }
+        },
+        "angle_equation_reference": {
+          "buy": [
+            {
+              "angle": 22.5,
+              "price": 47730.942906,
+              "distance": 918.522906,
+              "distance_pct": 1.9621,
+              "valid": true,
+              "reason": ""
+            },
+            {
+              "angle": 45.0,
+              "price": 47785.577062,
+              "distance": 973.157062,
+              "distance_pct": 2.0788,
+              "valid": true,
+              "reason": ""
+            },
+            {
+              "angle": 90.0,
+              "price": 47894.939124,
+              "distance": 1082.519124,
+              "distance_pct": 2.3125,
+              "valid": true,
+              "reason": ""
+            },
+            {
+              "angle": 135.0,
+              "price": 48004.426186,
+              "distance": 1192.006186,
+              "distance_pct": 2.5463,
+              "valid": true,
+              "reason": ""
+            },
+            {
+              "angle": 180.0,
+              "price": 48114.038248,
+              "distance": 1301.618248,
+              "distance_pct": 2.7805,
+              "valid": true,
+              "reason": ""
+            },
+            {
+              "angle": 225.0,
+              "price": 48223.77531,
+              "distance": 1411.35531,
+              "distance_pct": 3.0149,
+              "valid": true,
+              "reason": ""
+            },
+            {
+              "angle": 270.0,
+              "price": 48333.637372,
+              "distance": 1521.217372,
+              "distance_pct": 3.2496,
+              "valid": true,
+              "reason": ""
+            },
+            {
+              "angle": 360.0,
+              "price": 48553.736496,
+              "distance": 1741.316496,
+              "distance_pct": 3.7198,
+              "valid": true,
+              "reason": ""
+            }
+          ],
+          "sell": [
+            {
+              "angle": 22.5,
+              "price": 51634.806142,
+              "distance": 4822.386142,
+              "distance_pct": 10.3015,
+              "valid": false,
+              "reason": "projected SELL level is above current price"
+            },
+            {
+              "angle": 45.0,
+              "price": 51578.013533,
+              "distance": 4765.593533,
+              "distance_pct": 10.1802,
+              "valid": false,
+              "reason": "projected SELL level is above current price"
+            },
+            {
+              "angle": 90.0,
+              "price": 51464.522066,
+              "distance": 4652.102066,
+              "distance_pct": 9.9378,
+              "valid": false,
+              "reason": "projected SELL level is above current price"
+            },
+            {
+              "angle": 135.0,
+              "price": 51351.1556,
+              "distance": 4538.7356,
+              "distance_pct": 9.6956,
+              "valid": false,
+              "reason": "projected SELL level is above current price"
+            },
+            {
+              "angle": 180.0,
+              "price": 51237.914133,
+              "distance": 4425.494133,
+              "distance_pct": 9.4537,
+              "valid": false,
+              "reason": "projected SELL level is above current price"
+            },
+            {
+              "angle": 225.0,
+              "price": 51124.797666,
+              "distance": 4312.377666,
+              "distance_pct": 9.212,
+              "valid": false,
+              "reason": "projected SELL level is above current price"
+            },
+            {
+              "angle": 270.0,
+              "price": 51011.806199,
+              "distance": 4199.386199,
+              "distance_pct": 8.9707,
+              "valid": false,
+              "reason": "projected SELL level is above current price"
+            },
+            {
+              "angle": 360.0,
+              "price": 50786.198265,
+              "distance": 3973.778265,
+              "distance_pct": 8.4887,
+              "valid": false,
+              "reason": "projected SELL level is above current price"
+            }
+          ],
+          "formula": {
+            "buy": "(sqrt(L) + T/180)^2",
+            "sell": "(sqrt(H) - T/180)^2"
+          },
+          "note": "Reference derived directly from the supplied angle equations; shown separately, never substituted."
+        }
+      },
+      "direction_bias": "down",
+      "confidence": {
+        "score": 55,
+        "label": "medium",
+        "reasons": [
+          "provider data is delayed",
+          "both swing high and low are confirmed",
+          "enough candles for ATR and confirmation",
+          "supplied projection direction mismatch is flagged"
+        ]
+      },
+      "checks": {
+        "data_fresh_enough": true,
+        "both_swings_confirmed": true,
+        "price_inside_swing_range": false,
+        "formula_direction_valid": false
+      },
+      "limitations": [
+        "Supplied BUY projection (sqrt(H) - T/180)^2 lands below swing high H; direction validation flags it. No convention was substituted: the angle-equation reference targets are shown separately.",
+        "Supplied SELL projection (sqrt(L) + T/180)^2 lands above swing low L; direction validation flags it. No convention was substituted: the angle-equation reference targets are shown separately."
+      ],
+      "separate_from_signals": true,
+      "note": "Gann analysis is a research calculation. It is not a trading signal unless confirm_with_icc returns a shadow action.",
+      "independent_confirmation": {
+        "action": "NONE",
+        "mode": "shadow",
+        "execution_enabled": false,
+        "checks": {
+          "trend": {
+            "agree": true,
+            "detail": "EMA10 48190.3163 vs EMA30 49972.7708"
+          },
+          "volatility": {
+            "agree": true,
+            "detail": "ATR/price 0.04707"
+          },
+          "momentum": {
+            "agree": false,
+            "detail": "RSI 41.5, MACD histogram 523.1981"
+          },
+          "support_resistance": {
+            "agree": false,
+            "detail": "price nearer 20-bar high than low"
+          }
+        },
+        "missing": [],
+        "reason": "disagree: momentum, support_resistance",
+        "tradable": false
+      }
+    }
+  },
+  "shadow_signals": [
+    {
+      "symbol": "BTCUSD",
+      "timeframe": "D1",
+      "at": 1798907139,
+      "action": "NONE",
+      "mode": "shadow",
+      "execution_enabled": false,
+      "reason": "disagree: momentum, support_resistance"
+    }
+  ],
+  "limitations": [
+    "Research/shadow only. No live order execution is enabled.",
+    "Confirmed pivots only; the last `right` bars cannot create a pivot.",
+    "Gann analysis is separate from trading signals and needs independent ICC confirmation.",
+    "Supplied projection formulas are implemented literally and direction-validated."
+  ]
+}

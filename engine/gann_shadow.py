@@ -133,7 +133,7 @@ def _analysis_record(symbol, timeframe, entry, now, left, right, atr_period, min
 def build_snapshot(*, symbol="XAUUSD", timeframes=None, use_cache=True,
                    provider_mode="live", left=2, right=2, atr_period=14,
                    min_prominence_atr=0.5, min_separation=3, now=None,
-                   backtest=False, spread=0.30, slippage=0.05):
+                   backtest=False, spread=0.30, slippage=0.05, limit=300):
     now = time.time() if now is None else float(now)
     timeframes = [gann.normalize_timeframe(t) for t in (timeframes or ["M15", "H1", "H4", "D1"])]
     series = {}
@@ -146,7 +146,7 @@ def build_snapshot(*, symbol="XAUUSD", timeframes=None, use_cache=True,
         registry = providers.ProviderRegistry()
         for tf in timeframes:
             try:
-                result = registry.fetch(symbol, tf, mode=provider_mode,
+                result = registry.fetch(symbol, tf, mode=provider_mode, limit=limit,
                                         allow_stale=(provider_mode != "live"))
                 series[tf] = {"candles": result.candles, "source": result.source,
                               "fetched_at": now}
@@ -222,6 +222,7 @@ def main(argv=None):
     parser.add_argument("--atr-period", type=int, default=14)
     parser.add_argument("--min-prominence-atr", type=float, default=0.5)
     parser.add_argument("--min-separation", type=int, default=3)
+    parser.add_argument("--limit", type=int, default=300, help="bars to request per timeframe when fetching")
     args = parser.parse_args(argv)
     snapshot, backtest = build_snapshot(
         symbol=args.symbol,
@@ -229,7 +230,7 @@ def main(argv=None):
         use_cache=not args.fetch, provider_mode=args.provider_mode,
         left=args.left, right=args.right, atr_period=args.atr_period,
         min_prominence_atr=args.min_prominence_atr, min_separation=args.min_separation,
-        backtest=args.backtest,
+        backtest=args.backtest, limit=args.limit,
     )
     _write(pathlib.Path(args.out), snapshot)
     _write(pathlib.Path(args.out_shadow), {
