@@ -1,0 +1,16 @@
+{
+  "generated_at": 1798907139,
+  "mode": "research_shadow_paper",
+  "execution_enabled": false,
+  "signals": [
+    {
+      "symbol": "BTCUSD",
+      "timeframe": "D1",
+      "at": 1798907139,
+      "action": "NONE",
+      "mode": "shadow",
+      "execution_enabled": false,
+      "reason": "disagree: momentum, support_resistance"
+    }
+  ]
+}

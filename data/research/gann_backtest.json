@@ -1,0 +1,72 @@
+{
+  "symbol": "BTCUSD",
+  "timeframe": "D1",
+  "mode": "research_shadow_paper",
+  "synthetic": false,
+  "candles_total": 1000,
+  "out_of_sample": {
+    "split_index": 600,
+    "from": "2025-11-29T00:00:00Z",
+    "to": "2027-01-02T00:00:00Z",
+    "bars": 400,
+    "chronological": true,
+    "no_lookahead": "each bar uses only candles up to that bar; the last `right` bars cannot confirm a pivot"
+  },
+  "costs": {
+    "spread_price_units_per_side": 0.15,
+    "slippage_price_units_per_side": 0.05,
+    "commission_per_trade": 0.0,
+    "note": "costs are applied to fills and are included in R"
+  },
+  "params": {
+    "symbol": "BTCUSD",
+    "timeframe": "D1",
+    "left": 2,
+    "right": 2,
+    "atr_period": 14,
+    "min_prominence_atr": 0.5,
+    "min_separation": 3,
+    "spread": 0.3,
+    "slippage": 0.05,
+    "commission_per_trade": 0.0,
+    "stop_buffer_atr": 0.2,
+    "max_hold_bars": 20,
+    "gann_min_angle": 45.0
+  },
+  "baseline": {
+    "trades": 0,
+    "wins": 0,
+    "losses": 0,
+    "win_rate": 0.0,
+    "total_r": 0.0,
+    "avg_r": 0.0,
+    "profit_factor": 0.0,
+    "max_drawdown_r": 0.0,
+    "expectancy_r": 0.0
+  },
+  "gann_assisted": {
+    "trades": 0,
+    "wins": 0,
+    "losses": 0,
+    "win_rate": 0.0,
+    "total_r": 0.0,
+    "avg_r": 0.0,
+    "profit_factor": 0.0,
+    "max_drawdown_r": 0.0,
+    "expectancy_r": 0.0
+  },
+  "delta": {
+    "trades": 0,
+    "total_r": 0.0,
+    "avg_r": 0.0,
+    "win_rate": 0.0
+  },
+  "evidence_strength": "insufficient",
+  "profitability_claim": false,
+  "claim_notes": [
+    "Gann-assisted sample has 0 trades (< 100)",
+    "Baseline approximates existing ICC independent confirmation; it is not the production memory engine.",
+    "Results are research records, not a promise of future performance."
+  ],
+  "source": "binance"
+}

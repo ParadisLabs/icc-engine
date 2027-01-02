@@ -1,0 +1,631 @@
+{
+  "generated_at": 1798907177,
+  "providers": {
+    "alphavantage": {
+      "provider": "alphavantage",
+      "kind": "historical",
+      "requires_auth": true,
+      "auth_env_names": [
+        "ALPHAVANTAGE_API_KEY",
+        "ALPHA_VANTAGE_API_KEY"
+      ],
+      "supported_symbols": [
+        "XAUUSD",
+        "XAGUSD"
+      ],
+      "supported_timeframes": [
+        "D1"
+      ],
+      "price_source": "Alpha Vantage GOLD_SILVER_SPOT / GOLD_SILVER_HISTORY (gold/silver price, not full OHLC)",
+      "notes": "Free tier: GOLD_SILVER_SPOT and daily/weekly/monthly GOLD_SILVER_HISTORY. Intraday FX is documented as premium. History is price-only, not strict OHLC.",
+      "macro_reference_only": true,
+      "auth_status": "missing",
+      "state": "MISSING",
+      "status": "MISSING",
+      "healthy": false,
+      "latest_candle_ts": null,
+      "freshness_s": null,
+      "latency_ms": null,
+      "rate_limit": {
+        "per_minute": 5,
+        "per_day": 25,
+        "exhausted": false
+      },
+      "consecutive_failures": 0,
+      "last_success_at": null,
+      "last_error": "authentication not configured; free spot/history not tested",
+      "candle_completeness": {},
+      "circuit_breaker": {
+        "state": "closed",
+        "failures": 0
+      }
+    },
+    "binance": {
+      "name": "binance",
+      "kind": "realtime",
+      "requires_auth": false,
+      "auth_env_names": [],
+      "supported_symbols": [
+        "BTCUSD",
+        "ETHUSD"
+      ],
+      "supported_timeframes": [
+        "M1",
+        "M5",
+        "M15",
+        "M30",
+        "H1",
+        "H4",
+        "D1"
+      ],
+      "price_source": "Binance public data-only klines (crypto spot, no account endpoints)",
+      "notes": "Crypto only. Uses data-api.binance.vision; no keys, accounts or orders.",
+      "macro_reference_only": false,
+      "auth_status": "not_required",
+      "state": "REALTIME",
+      "status": "REALTIME",
+      "healthy": true,
+      "latest_candle_ts": 1798848000,
+      "freshness_s": 59027,
+      "latency_ms": 667,
+      "rate_limit": {
+        "per_minute": null,
+        "per_day": null,
+        "exhausted": false
+      },
+      "consecutive_failures": 0,
+      "last_success_at": 1798907027,
+      "last_error": null,
+      "candle_completeness": {
+        "bars": 300,
+        "invalid_rows": 0,
+        "duplicate_removed": 0,
+        "gaps": 0,
+        "expected_bars": 300,
+        "coverage": 1.0,
+        "first_ts": 1773014400.0,
+        "last_ts": 1798848000.0,
+        "step_s": 86400
+      },
+      "circuit_breaker": {
+        "state": "closed",
+        "failures": 0,
+        "opened_at": null,
+        "failure_threshold": 3,
+        "reset_timeout_s": 300
+      },
+      "probed_series": {
+        "BTCUSD|H1": {
+          "ok": true,
+          "state": "REALTIME",
+          "freshness_s": 1426,
+          "latest_candle_ts": 1798905600.0,
+          "latency_ms": 696,
+          "bars": 300,
+          "error": null,
+          "auth_status": "not_required"
+        },
+        "BTCUSD|D1": {
+          "ok": true,
+          "state": "REALTIME",
+          "freshness_s": 59027,
+          "latest_candle_ts": 1798848000.0,
+          "latency_ms": 667,
+          "bars": 300,
+          "error": null,
+          "auth_status": "not_required"
+        }
+      }
+    },
+    "cnbc": {
+      "name": "cnbc",
+      "kind": "delayed",
+      "requires_auth": false,
+      "auth_env_names": [],
+      "supported_symbols": [
+        "XAUUSD",
+        "GBPUSD",
+        "US30",
+        "NAS100",
+        "USOIL"
+      ],
+      "supported_timeframes": [
+        "M15",
+        "M30",
+        "H1",
+        "D1"
+      ],
+      "price_source": "CNBC public chart JSON (unofficial proxies: @GC.1, GBP=, .DJI, .NDX, @CL.1)",
+      "notes": "Keyless fallback that aggregates CNBC 5-minute bars for intraday. Some networks receive HTTP 403. XAUUSD uses the @GC.1 gold proxy, not spot XAU/USD.",
+      "macro_reference_only": false,
+      "auth_status": "not_required",
+      "state": "STALE",
+      "status": "STALE",
+      "healthy": false,
+      "latest_candle_ts": 1798761600,
+      "freshness_s": 145428,
+      "latency_ms": 634,
+      "rate_limit": {
+        "per_minute": null,
+        "per_day": null,
+        "exhausted": false
+      },
+      "consecutive_failures": 0,
+      "last_success_at": 1798907028,
+      "last_error": null,
+      "candle_completeness": {
+        "bars": 128,
+        "invalid_rows": 0,
+        "duplicate_removed": 0,
+        "gaps": 5,
+        "expected_bars": 201,
+        "coverage": 0.6368,
+        "first_ts": 1798041600.0,
+        "last_ts": 1798761600.0,
+        "step_s": 3600
+      },
+      "circuit_breaker": {
+        "state": "closed",
+        "failures": 0,
+        "opened_at": null,
+        "failure_threshold": 3,
+        "reset_timeout_s": 300
+      },
+      "probed_series": {
+        "XAUUSD|H1": {
+          "ok": false,
+          "state": "STALE",
+          "freshness_s": 145428,
+          "latest_candle_ts": 1798761600.0,
+          "latency_ms": 634,
+          "bars": 128,
+          "error": null,
+          "auth_status": "not_required"
+        }
+      }
+    },
+    "dukascopy": {
+      "name": "dukascopy",
+      "kind": "historical",
+      "requires_auth": false,
+      "auth_env_names": [],
+      "supported_symbols": [
+        "XAUUSD",
+        "XAGUSD",
+        "GBPUSD",
+        "EURUSD",
+        "USDJPY"
+      ],
+      "supported_timeframes": [
+        "M1",
+        "M5",
+        "M15",
+        "M30",
+        "H1",
+        "H4",
+        "D1"
+      ],
+      "price_source": "Dukascopy bank historical BID candles (LZMA .bi5 files)",
+      "notes": "Free historical data feed. Latest published bars can lag and are revised; this adapter is for historical research and backtesting and is not a real-time execution reference. Months in the URL are zero-based. Request pacing is polite to avoid HTTP 429.",
+      "macro_reference_only": false,
+      "auth_status": "not_required",
+      "state": "PROVIDER_ERROR",
+      "status": "PROVIDER_ERROR",
+      "healthy": false,
+      "latest_candle_ts": null,
+      "freshness_s": null,
+      "latency_ms": null,
+      "rate_limit": {
+        "per_minute": null,
+        "per_day": null,
+        "exhausted": false
+      },
+      "consecutive_failures": 2,
+      "last_success_at": null,
+      "last_error": "HTTP 503 provider error",
+      "candle_completeness": {},
+      "circuit_breaker": {
+        "state": "closed",
+        "failures": 2,
+        "opened_at": null,
+        "failure_threshold": 3,
+        "reset_timeout_s": 300
+      },
+      "probed_series": {
+        "XAUUSD|M15": {
+          "ok": false,
+          "state": "PROVIDER_ERROR",
+          "freshness_s": null,
+          "latest_candle_ts": null,
+          "latency_ms": null,
+          "bars": null,
+          "error": "HTTP 503 provider error",
+          "auth_status": "not_required"
+        },
+        "XAUUSD|H1": {
+          "ok": false,
+          "state": "PROVIDER_ERROR",
+          "freshness_s": null,
+          "latest_candle_ts": null,
+          "latency_ms": null,
+          "bars": null,
+          "error": "HTTP 503 provider error",
+          "auth_status": "not_required"
+        }
+      }
+    },
+    "fred": {
+      "name": "fred",
+      "kind": "historical",
+      "requires_auth": false,
+      "auth_env_names": [],
+      "supported_symbols": [
+        "VIXCLS",
+        "DGS10",
+        "DGS2",
+        "T10Y2Y",
+        "DFF"
+      ],
+      "supported_timeframes": [],
+      "price_source": "FRED public CSV macro series (VIX/yields), not a candle feed",
+      "notes": "Macro reference only. FRED does not provide OHLC candles for XAU/USD.",
+      "macro_reference_only": true,
+      "auth_status": "not_required",
+      "state": "MISSING",
+      "status": "MISSING",
+      "healthy": false,
+      "latest_candle_ts": null,
+      "freshness_s": null,
+      "latency_ms": null,
+      "rate_limit": {
+        "per_minute": null,
+        "per_day": null,
+        "exhausted": false
+      },
+      "consecutive_failures": 0,
+      "last_success_at": null,
+      "last_error": null,
+      "candle_completeness": {},
+      "circuit_breaker": {
+        "state": "closed",
+        "failures": 0,
+        "opened_at": null,
+        "failure_threshold": 3,
+        "reset_timeout_s": 300
+      },
+      "probed_series": {
+        "VIXCLS|D1": {
+          "ok": false,
+          "state": "MISSING",
+          "freshness_s": null,
+          "latest_candle_ts": null,
+          "latency_ms": null,
+          "bars": null,
+          "error": "macro reference only; not an OHLC candle feed",
+          "auth_status": null
+        }
+      }
+    },
+    "stooq": {
+      "name": "stooq",
+      "kind": "historical",
+      "requires_auth": false,
+      "auth_env_names": [],
+      "supported_symbols": [
+        "XAUUSD",
+        "XAGUSD",
+        "GBPUSD",
+        "US30",
+        "BTCUSD"
+      ],
+      "supported_timeframes": [
+        "D1"
+      ],
+      "price_source": "Stooq daily CSV (unofficial; delayed end-of-day)",
+      "notes": "Daily history only. Stooq may return a JavaScript/bot challenge instead of CSV.",
+      "macro_reference_only": false,
+      "auth_status": "not_required",
+      "state": "PROVIDER_ERROR",
+      "status": "PROVIDER_ERROR",
+      "healthy": false,
+      "latest_candle_ts": null,
+      "freshness_s": null,
+      "latency_ms": null,
+      "rate_limit": {
+        "per_minute": null,
+        "per_day": null,
+        "exhausted": false
+      },
+      "consecutive_failures": 1,
+      "last_success_at": null,
+      "last_error": "stooq: bot challenge blocks automated access",
+      "candle_completeness": {},
+      "circuit_breaker": {
+        "state": "closed",
+        "failures": 1,
+        "opened_at": null,
+        "failure_threshold": 3,
+        "reset_timeout_s": 300
+      },
+      "probed_series": {
+        "XAUUSD|D1": {
+          "ok": false,
+          "state": "PROVIDER_ERROR",
+          "freshness_s": null,
+          "latest_candle_ts": null,
+          "latency_ms": null,
+          "bars": null,
+          "error": "stooq: bot challenge blocks automated access",
+          "auth_status": "not_required"
+        }
+      }
+    },
+    "twelvedata": {
+      "name": "twelvedata",
+      "kind": "realtime",
+      "requires_auth": true,
+      "auth_env_names": [
+        "TWELVEDATA_API",
+        "TWELVEDATA_API_KEY"
+      ],
+      "supported_symbols": [
+        "XAUUSD",
+        "XAGUSD",
+        "GBPUSD",
+        "BTCUSD",
+        "ETHUSD"
+      ],
+      "supported_timeframes": [
+        "M1",
+        "M5",
+        "M15",
+        "M30",
+        "H1",
+        "H4",
+        "D1"
+      ],
+      "price_source": "OHLC candles from Twelve Data time_series; REST updated minutely",
+      "notes": "Free Basic plan: 8 requests/minute, 800/day. WebSocket is not assumed: only trial symbols/limited connections are offered on free plans. A 401 or 429 payload is a provider error, not market data.",
+      "macro_reference_only": false,
+      "auth_status": "configured",
+      "state": "PROVIDER_ERROR",
+      "status": "PROVIDER_ERROR",
+      "healthy": false,
+      "latest_candle_ts": null,
+      "freshness_s": null,
+      "latency_ms": null,
+      "rate_limit": {
+        "per_minute": 8,
+        "per_day": 800,
+        "used_minute": 0,
+        "used_day": 0,
+        "remaining_minute": 8,
+        "remaining_day": 800,
+        "retry_after_s": 0.0,
+        "exhausted": false
+      },
+      "consecutive_failures": 7,
+      "last_success_at": null,
+      "last_error": "HTTP 401 unauthorized: **apikey** parameter is incorrect or not specified. You can get your free API key instantly following this link: https:/",
+      "candle_completeness": {},
+      "circuit_breaker": {
+        "state": "open",
+        "failures": 7,
+        "opened_at": 1798907018,
+        "failure_threshold": 3,
+        "reset_timeout_s": 300
+      },
+      "probed_series": {
+        "XAUUSD|M1": {
+          "ok": false,
+          "state": "PROVIDER_ERROR",
+          "freshness_s": null,
+          "latest_candle_ts": null,
+          "latency_ms": null,
+          "bars": null,
+          "error": "HTTP 401 unauthorized: **apikey** parameter is incorrect or not specified. You can get your free API key instantly following this link: https:/",
+          "auth_status": "rejected"
+        },
+        "XAUUSD|M5": {
+          "ok": false,
+          "state": "PROVIDER_ERROR",
+          "freshness_s": null,
+          "latest_candle_ts": null,
+          "latency_ms": null,
+          "bars": null,
+          "error": "HTTP 401 unauthorized: **apikey** parameter is incorrect or not specified. You can get your free API key instantly following this link: https:/",
+          "auth_status": "rejected"
+        },
+        "XAUUSD|M15": {
+          "ok": false,
+          "state": "PROVIDER_ERROR",
+          "freshness_s": null,
+          "latest_candle_ts": null,
+          "latency_ms": null,
+          "bars": null,
+          "error": "HTTP 401 unauthorized: **apikey** parameter is incorrect or not specified. You can get your free API key instantly following this link: https:/",
+          "auth_status": "rejected"
+        },
+        "XAUUSD|M30": {
+          "ok": false,
+          "state": "PROVIDER_ERROR",
+          "freshness_s": null,
+          "latest_candle_ts": null,
+          "latency_ms": null,
+          "bars": null,
+          "error": "HTTP 401 unauthorized: **apikey** parameter is incorrect or not specified. You can get your free API key instantly following this link: https:/",
+          "auth_status": "rejected"
+        },
+        "XAUUSD|H1": {
+          "ok": false,
+          "state": "PROVIDER_ERROR",
+          "freshness_s": null,
+          "latest_candle_ts": null,
+          "latency_ms": null,
+          "bars": null,
+          "error": "HTTP 401 unauthorized: **apikey** parameter is incorrect or not specified. You can get your free API key instantly following this link: https:/",
+          "auth_status": "rejected"
+        },
+        "XAUUSD|H4": {
+          "ok": false,
+          "state": "PROVIDER_ERROR",
+          "freshness_s": null,
+          "latest_candle_ts": null,
+          "latency_ms": null,
+          "bars": null,
+          "error": "HTTP 401 unauthorized: **apikey** parameter is incorrect or not specified. You can get your free API key instantly following this link: https:/",
+          "auth_status": "rejected"
+        },
+        "XAUUSD|D1": {
+          "ok": false,
+          "state": "PROVIDER_ERROR",
+          "freshness_s": null,
+          "latest_candle_ts": null,
+          "latency_ms": null,
+          "bars": null,
+          "error": "HTTP 401 unauthorized: **apikey** parameter is incorrect or not specified. You can get your free API key instantly following this link: https:/",
+          "auth_status": "rejected"
+        }
+      }
+    },
+    "yahoo": {
+      "name": "yahoo",
+      "kind": "delayed",
+      "requires_auth": false,
+      "auth_env_names": [],
+      "supported_symbols": [
+        "XAUUSD",
+        "XAGUSD",
+        "GBPUSD",
+        "US30",
+        "NAS100",
+        "USOIL",
+        "BTCUSD",
+        "ETHUSD"
+      ],
+      "supported_timeframes": [
+        "M1",
+        "M5",
+        "M15",
+        "M30",
+        "H1",
+        "H4",
+        "D1"
+      ],
+      "price_source": "Yahoo Finance chart JSON (unofficial; XAUUSD mapped to GC=F gold futures proxy)",
+      "notes": "Unofficial endpoint, rate-limits shared runner IPs (HTTP 429). XAUUSD uses GC=F (gold futures), not spot XAU/USD. H4 is aggregated from H1 bars and the aggregation is recorded.",
+      "macro_reference_only": false,
+      "auth_status": "not_required",
+      "state": "DELAYED",
+      "status": "DELAYED",
+      "healthy": true,
+      "latest_candle_ts": 1798848000,
+      "freshness_s": 59025,
+      "latency_ms": 162,
+      "rate_limit": {
+        "per_minute": null,
+        "per_day": null,
+        "exhausted": false
+      },
+      "consecutive_failures": 0,
+      "last_success_at": 1798907025,
+      "last_error": null,
+      "candle_completeness": {
+        "bars": 366,
+        "invalid_rows": 0,
+        "duplicate_removed": 0,
+        "gaps": 0,
+        "expected_bars": 366,
+        "coverage": 1.0,
+        "first_ts": 1767312000.0,
+        "last_ts": 1798848000.0,
+        "step_s": 86400
+      },
+      "circuit_breaker": {
+        "state": "closed",
+        "failures": 0,
+        "opened_at": null,
+        "failure_threshold": 3,
+        "reset_timeout_s": 300
+      },
+      "probed_series": {
+        "XAUUSD|H1": {
+          "ok": false,
+          "state": "STALE",
+          "freshness_s": 156225,
+          "latest_candle_ts": 1798750800.0,
+          "latency_ms": 260,
+          "bars": 1446,
+          "error": null,
+          "auth_status": "not_required"
+        },
+        "XAUUSD|D1": {
+          "ok": true,
+          "state": "DELAYED",
+          "freshness_s": 213825,
+          "latest_candle_ts": 1798693200.0,
+          "latency_ms": 159,
+          "bars": 251,
+          "error": null,
+          "auth_status": "not_required"
+        },
+        "BTCUSD|H1": {
+          "ok": true,
+          "state": "DELAYED",
+          "freshness_s": 5,
+          "latest_candle_ts": 1798907020.0,
+          "latency_ms": 172,
+          "bars": 2210,
+          "error": null,
+          "auth_status": "not_required"
+        },
+        "BTCUSD|D1": {
+          "ok": true,
+          "state": "DELAYED",
+          "freshness_s": 59025,
+          "latest_candle_ts": 1798848000.0,
+          "latency_ms": 162,
+          "bars": 366,
+          "error": null,
+          "auth_status": "not_required"
+        }
+      }
+    }
+  },
+  "active_sources": {},
+  "source_changes": [],
+  "failover_history": [],
+  "priority": {
+    "live": {
+      "XAUUSD": [
+        "twelvedata",
+        "oanda_practice",
+        "yahoo",
+        "cnbc"
+      ],
+      "BTCUSD": [
+        "binance",
+        "twelvedata",
+        "yahoo",
+        "coingecko"
+      ]
+    },
+    "historical": {
+      "XAUUSD": [
+        "dukascopy",
+        "stooq",
+        "alphavantage"
+      ]
+    }
+  },
+  "audit_run_id": 53324169288,
+  "audit_workflow": "ICC market-data audit (read-only)",
+  "notes": [
+    "Twelve Data: organization secret TWELVEDATA_API is configured but the API returned HTTP 401 (apikey incorrect/not specified) for every XAU/USD timeframe M1..D1; auth_status=rejected.",
+    "Dukascopy: legacy datafeed returned HTTP 429 / network URLError during the audit; historical-only adapter is implemented and unit-tested with LZMA record decoding, live fetch not verified.",
+    "Alpha Vantage: no API key configured; free spot/history untested. No paid plan used.",
+    "Yahoo: XAUUSD maps to GC=F futures proxy (not spot); H1 STALE around market closure, D1 DELAYED; BTCUSD H1 fresh from Binance.",
+    "Stooq: bot challenge blocks automated CSV access. FRED: macro reference only, not OHLC. CNBC: XAUUSD @GC.1 proxy returned STALE bars.",
+    "Binance public data-only klines for BTCUSD is the only verified live candle source in this audit."
+  ]
+}

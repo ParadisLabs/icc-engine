@@ -1,0 +1,34 @@
+{
+  "generated_at": 1798907033,
+  "mode": "research_shadow_paper",
+  "execution_enabled": false,
+  "signals": [
+    {
+      "symbol": "XAUUSD",
+      "timeframe": "M15",
+      "at": 1798907033,
+      "action": "NONE",
+      "mode": "shadow",
+      "execution_enabled": false,
+      "reason": "disagree: trend, momentum, support_resistance"
+    },
+    {
+      "symbol": "XAUUSD",
+      "timeframe": "H1",
+      "at": 1798907033,
+      "action": "NONE",
+      "mode": "shadow",
+      "execution_enabled": false,
+      "reason": "disagree: support_resistance"
+    },
+    {
+      "symbol": "XAUUSD",
+      "timeframe": "D1",
+      "at": 1798907033,
+      "action": "NONE",
+      "mode": "shadow",
+      "execution_enabled": false,
+      "reason": "disagree: support_resistance"
+    }
+  ]
+}
