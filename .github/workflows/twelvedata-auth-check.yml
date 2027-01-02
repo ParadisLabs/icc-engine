@@ -1,0 +1,174 @@
+name: Twelve Data authentication and candle check (read-only)
+
+# Tests the current Twelve Data runtime secret without printing its value.
+# No files, data, secrets or deployments are changed by this workflow.
+on:
+  workflow_dispatch:
+  push:
+    branches: [diag/twelvedata-auth-check]
+    paths:
+      - .github/workflows/twelvedata-auth-check.yml
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Test current Twelve Data secret
+        env:
+          TWELVEDATA_API: ${{ secrets.TWELVEDATA_API }}
+          TWELVEDATA_API_KEY: ${{ secrets.TWELVEDATA_API_KEY }}
+          REPO_SECRET_NAMES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import datetime
+          import json
+          import os
+          import sys
+          import time
+          import urllib.error
+          import urllib.parse
+          import urllib.request
+
+          def now():
+              return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+          print("runtime_environment=github-actions-ubuntu-latest-python3.11")
+          print("checked_at_utc=" + now())
+
+          values = {}
+          for name in ("TWELVEDATA_API", "TWELVEDATA_API_KEY"):
+              raw = os.environ.get(name, "").strip()
+              values[name] = raw
+              print(f"secret_present:{name}={bool(raw)}")
+
+          # Repo-level secret names only (never values). A repository secret with
+          # the same name as an organization secret shadows it.
+          try:
+              token = os.environ.get("REPO_SECRET_NAMES_TOKEN", "")
+              req = urllib.request.Request(
+                  "https://api.github.com/repos/ParadisLabs/icc-engine/actions/secrets?per_page=100",
+                  headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json",
+                           "User-Agent": "icc-twelvedata-check/1.0"},
+              )
+              with urllib.request.urlopen(req, timeout=20) as res:
+                  data = json.loads(res.read().decode("utf-8"))
+              names = sorted(item.get("name", "") for item in data.get("secrets", []))
+              print("repo_level_secret_names=" + (",".join(names) or "none"))
+          except urllib.error.HTTPError as err:
+              print(f"repo_level_secret_names_lookup_http={err.code}")
+          except Exception:
+              print("repo_level_secret_names_lookup=unavailable")
+
+          # Provider path (engine/providers.py): TwelveDataAdapter.auth_env order is
+          # ("TWELVEDATA_API", "TWELVEDATA_API_KEY") and returns the first present name.
+          # Data-layer path (engine/data_layer.py) reads TWELVEDATA_API_KEY first, then
+          # TWELVEDATA_API; engine.yml maps both from the same organization secret(s).
+          selected_name = "TWELVEDATA_API" if values["TWELVEDATA_API"] else (
+              "TWELVEDATA_API_KEY" if values["TWELVEDATA_API_KEY"] else "")
+          key = values.get(selected_name, "")
+          print("selected_secret_name=" + (selected_name or "none"))
+          print("providers_env_order=TWELVEDATA_API,TWELVEDATA_API_KEY")
+          print("data_layer_env_order=TWELVEDATA_API_KEY,TWELVEDATA_API")
+          if not key:
+              print("auth_status=missing_key")
+              print("candle_test_status=not_run_missing_key")
+              sys.exit(1)
+
+          def redact(text):
+              out = str(text or "").replace(key, "[redacted]")
+              return out.replace("\n", " ").strip()[:400]
+
+          def request_json(label, params):
+              url = "https://api.twelvedata.com/time_series?" + urllib.parse.urlencode(params)
+              req = urllib.request.Request(url, headers={"User-Agent": "icc-twelvedata-check/1.0"})
+              started = time.time()
+              status = 0
+              raw = ""
+              try:
+                  with urllib.request.urlopen(req, timeout=25) as res:
+                      status = res.status
+                      raw = res.read().decode("utf-8", "replace")
+              except urllib.error.HTTPError as err:
+                  status = err.code
+                  raw = err.read().decode("utf-8", "replace")
+              except Exception as err:
+                  print(f"{label}:http=0:error_type={type(err).__name__}:checked_at_utc={now()}")
+                  return None
+              elapsed = round(time.time() - started, 2)
+              try:
+                  payload = json.loads(raw)
+              except Exception:
+                  payload = {"raw": raw[:200]}
+              summary = {}
+              if isinstance(payload, dict):
+                  for field in ("status", "code", "message", "symbol", "interval", "type"):
+                      if field in payload:
+                          summary[field] = payload[field]
+                  values_list = payload.get("values")
+                  if isinstance(values_list, list):
+                      summary["values_count"] = len(values_list)
+                      if values_list and isinstance(values_list[0], dict):
+                          summary["latest_datetime"] = values_list[0].get("datetime")
+                          summary["latest_close"] = values_list[0].get("close")
+                  if isinstance(payload.get("meta"), dict):
+                      meta = payload["meta"]
+                      summary["meta_symbol"] = meta.get("symbol")
+                      summary["meta_interval"] = meta.get("interval")
+                      summary["meta_type"] = meta.get("type")
+              summary_text = redact(json.dumps(summary, ensure_ascii=False))
+              print(f"{label}:http={status}:elapsed_s={elapsed}:checked_at_utc={now()}:provider_response={summary_text}")
+              return status, payload
+
+          # 1) One minimal request against the same time_series endpoint used for candles.
+          minimal = request_json("minimal_time_series_XAUUSD_M1", {
+              "symbol": "XAU/USD", "interval": "1min", "outputsize": 1,
+              "timezone": "UTC", "apikey": key,
+          })
+          if minimal is None:
+              print("auth_status=connectivity_error")
+              print("candle_test_status=not_run_connectivity_error")
+              sys.exit(1)
+          status, payload = minimal
+          code = payload.get("code") if isinstance(payload, dict) else None
+          message = str(payload.get("message", "")) if isinstance(payload, dict) else ""
+          if status == 401 or code == 401 or "api key" in message.lower() or "apikey" in message.lower():
+              print("auth_status=rejected")
+              print("candle_test_status=not_run_auth_rejected")
+              # Do not retry a rejected key.
+              sys.exit(1)
+          if status != 200 or (isinstance(payload, dict) and payload.get("status") == "error"):
+              print("auth_status=indeterminate")
+              print("candle_test_status=not_run_auth_indeterminate")
+              sys.exit(1)
+          print("auth_status=ok")
+
+          # 2) XAU/USD candles for the dashboard timeframes (M15, H1, D1).
+          any_candle_ok = False
+          for tf, interval in (("M15", "15min"), ("H1", "1h"), ("D1", "1day")):
+              result = request_json("candles_XAUUSD_" + tf, {
+                  "symbol": "XAU/USD", "interval": interval, "outputsize": 5,
+                  "timezone": "UTC", "apikey": key,
+              })
+              if result is None:
+                  print(f"candle_status:{tf}=network_error")
+                  continue
+              st, body = result
+              if st == 200 and isinstance(body, dict) and isinstance(body.get("values"), list) and body.get("values"):
+                  print(f"candle_status:{tf}=ok")
+                  any_candle_ok = True
+              elif isinstance(body, dict) and body.get("status") == "error":
+                  print(f"candle_status:{tf}=provider_error:code={body.get('code')}:message={redact(body.get('message', ''))}")
+              else:
+                  print(f"candle_status:{tf}=http_{st}_invalid_payload")
+              time.sleep(1.5)
+          print("candle_test_status=" + ("ok" if any_candle_ok else "failed"))
+          print("auth_and_candle_result=" + ("ok" if any_candle_ok else "auth_ok_candles_failed"))
+          PY
