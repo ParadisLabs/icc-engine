@@ -335,17 +335,31 @@ def http_get(url, headers=None, timeout=15):
             retry_after = float(exc.headers.get("Retry-After")) if exc.headers and exc.headers.get("Retry-After") else None
         except (TypeError, ValueError):
             retry_after = None
+        # Capture a short, safe provider message (never the request URL or key).
+        detail = ""
+        try:
+            body = exc.read().decode("utf-8", "replace")
+            try:
+                parsed = json.loads(body)
+                if isinstance(parsed, dict):
+                    detail = str(parsed.get("message") or parsed.get("error") or "")
+            except ValueError:
+                detail = ""
+        except Exception:  # noqa: BLE001
+            detail = ""
+        detail = " ".join(detail.split())[:120]
+        suffix = f": {detail}" if detail else ""
         if code == 429:
-            raise ProviderError("HTTP 429 rate limited", retryable=True, status=code,
+            raise ProviderError(f"HTTP 429 rate limited{suffix}", retryable=True, status=code,
                                 rate_limited=True, retry_after=retry_after) from exc
         if code in (401, 403):
-            raise ProviderError(f"HTTP {code} unauthorized", status=code,
+            raise ProviderError(f"HTTP {code} unauthorized{suffix}", status=code,
                                 auth=(code == 401)) from exc
         if code == 404:
             raise ProviderError("HTTP 404 not found", status=code) from exc
         if code >= 500:
-            raise ProviderError(f"HTTP {code} provider error", retryable=True, status=code) from exc
-        raise ProviderError(f"HTTP {code}", status=code) from exc
+            raise ProviderError(f"HTTP {code} provider error{suffix}", retryable=True, status=code) from exc
+        raise ProviderError(f"HTTP {code}{suffix}", status=code) from exc
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
         raise ProviderError(f"network error: {type(exc).__name__}", retryable=True) from exc
 
