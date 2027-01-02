@@ -525,7 +525,10 @@ def twelvedata_history(yahoo_code, interval, rng):
     symbol = _TWELVEDATA_SYMBOLS.get(yahoo_code)
     if not symbol:
         raise RuntimeError("twelvedata: symbol is not mapped")
-    key = os.environ.get("TWELVEDATA_API_KEY", "").strip()
+    # The organization secret exists as TWELVEDATA_API; TWELVEDATA_API_KEY is
+    # kept as an accepted alias so existing repository secrets keep working.
+    key = (os.environ.get("TWELVEDATA_API_KEY", "").strip()
+           or os.environ.get("TWELVEDATA_API", "").strip())
     if not key:
         raise RuntimeError("twelvedata: API key is not configured")
     if _TWELVEDATA_AUTH_FAILED:
@@ -719,7 +722,10 @@ def fetch_candles(code, interval, rng, tries=1, minimum_bars=2):
         order.append(("stooq", lambda: stooq_history(code)))
     # Keyed research fallback, only when the operator configured it. It sits
     # last so the free keyless sources are tried first.
-    if code in _TWELVEDATA_SYMBOLS and os.environ.get("TWELVEDATA_API_KEY", "").strip():
+    if code in _TWELVEDATA_SYMBOLS and (
+        os.environ.get("TWELVEDATA_API_KEY", "").strip()
+        or os.environ.get("TWELVEDATA_API", "").strip()
+    ):
         order.append(("twelvedata", lambda: twelvedata_history(code, interval, rng)))
 
     # A Yahoo cooldown that is about to expire is worth waiting out once: the

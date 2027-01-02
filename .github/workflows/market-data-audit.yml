@@ -1,0 +1,143 @@
+name: ICC market-data audit (read-only)
+
+on:
+  workflow_dispatch:
+    inputs:
+      symbols:
+        description: Symbols to probe (comma separated)
+        required: false
+        default: "XAUUSD"
+      timeframes:
+        description: Timeframes to probe (M1,M5,M15,M30,H1,H4,D1)
+        required: false
+        default: "M1,M5,M15,M30,H1,H4,D1"
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Report configured secret names (no values)
+        env:
+          TWELVEDATA_API: ${{ secrets.TWELVEDATA_API }}
+          TWELVEDATA_API_KEY: ${{ secrets.TWELVEDATA_API_KEY }}
+          OANDA_PRACTICE_TOKEN: ${{ secrets.OANDA_PRACTICE_TOKEN }}
+          ALPHAVANTAGE_API_KEY: ${{ secrets.ALPHAVANTAGE_API_KEY }}
+          ALPHA_VANTAGE_API_KEY: ${{ secrets.ALPHA_VANTAGE_API_KEY }}
+        run: |
+          echo "twelvedata_api_configured=$([ -n "$TWELVEDATA_API" ] && echo yes || echo no)"
+          echo "twelvedata_api_key_configured=$([ -n "$TWELVEDATA_API_KEY" ] && echo yes || echo no)"
+          echo "oanda_practice_token_configured=$([ -n "$OANDA_PRACTICE_TOKEN" ] && echo yes || echo no)"
+          echo "alphavantage_api_key_configured=$([ -n "$ALPHAVANTAGE_API_KEY" ] && echo yes || echo no)"
+          echo "alpha_vantage_api_key_configured=$([ -n "$ALPHA_VANTAGE_API_KEY" ] && echo yes || echo no)"
+
+      - name: Probe Twelve Data (XAU/USD across requested timeframes)
+        env:
+          TWELVEDATA_API: ${{ secrets.TWELVEDATA_API }}
+          TWELVEDATA_API_KEY: ${{ secrets.TWELVEDATA_API_KEY }}
+        run: |
+          python engine/providers.py --providers twelvedata \
+            --symbols "${{ inputs.symbols }}" --timeframes "${{ inputs.timeframes }}" \
+            --out data/health/providers_twelvedata.json --no-retry
+
+      - name: Probe Dukascopy historical XAUUSD (M15, H1)
+        run: |
+          python engine/providers.py --providers dukascopy \
+            --symbols XAUUSD --timeframes M15,H1 \
+            --out data/health/providers_dukascopy.json --no-retry
+
+      - name: Probe existing adapters (Yahoo, Stooq, Binance, FRED, CNBC)
+        run: |
+          python engine/providers.py --providers yahoo --symbols XAUUSD,BTCUSD --timeframes H1,D1 --out data/health/providers_yahoo.json --no-retry
+          python engine/providers.py --providers stooq --symbols XAUUSD --timeframes D1 --out data/health/providers_stooq.json --no-retry
+          python engine/providers.py --providers binance --symbols BTCUSD --timeframes H1,D1 --out data/health/providers_binance.json --no-retry
+          python engine/providers.py --providers fred --symbols VIXCLS --timeframes D1 --out data/health/providers_fred.json --no-retry
+          python engine/providers.py --providers cnbc --symbols XAUUSD --timeframes H1 --out data/health/providers_cnbc.json --no-retry
+
+      - name: Probe Alpha Vantage gold/silver spot and daily history
+        env:
+          ALPHAVANTAGE_API_KEY: ${{ secrets.ALPHAVANTAGE_API_KEY }}
+          ALPHA_VANTAGE_API_KEY: ${{ secrets.ALPHA_VANTAGE_API_KEY }}
+        run: |
+          python - <<'PY'
+          import json, os, sys
+          sys.path.insert(0, "engine")
+          import providers
+          adapter = providers.AlphaVantageAdapter()
+          out = {"provider": "alphavantage", "auth_status": adapter.auth_status()}
+          if adapter.auth_status() == "configured":
+              for fn in ("fetch_spot", "fetch_history_prices"):
+                  try:
+                      if fn == "fetch_spot":
+                          value = adapter.fetch_spot("XAUUSD")
+                      else:
+                          rows = adapter.fetch_history_prices("XAUUSD", "daily")
+                          value = {"rows": len(rows), "first": rows[0], "last": rows[-1]}
+                      out[fn] = {"ok": True, "value": value}
+                  except Exception as exc:
+                      out[fn] = {"ok": False, "error": str(exc)[:200]}
+          else:
+              out["result"] = "authentication not configured; free spot/history not tested"
+          path = "data/health/providers_alphavantage.json"
+          os.makedirs("data/health", exist_ok=True)
+          open(path, "w", encoding="utf-8").write(json.dumps(out, indent=2))
+          print(json.dumps(out, indent=2))
+          PY
+
+      - name: Upload audit artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: icc-provider-audit
+          path: data/health/
+          if-no-files-found: warning
+
+  gann-backtest:
+    needs: audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Wait for the Twelve Data per-minute window to clear
+        run: sleep 65
+      - name: Fetch XAUUSD candles and run Gann shadow + out-of-sample backtest
+        env:
+          TWELVEDATA_API: ${{ secrets.TWELVEDATA_API }}
+          TWELVEDATA_API_KEY: ${{ secrets.TWELVEDATA_API_KEY }}
+        run: |
+          python engine/gann_shadow.py --fetch --provider-mode live --symbol XAUUSD \
+            --timeframes M15,H1,H4,D1 --backtest \
+            --out data/health/gann.json \
+            --out-shadow data/research/gann_shadow.json \
+            --out-backtest data/research/gann_backtest.json
+          python - <<'PY'
+          import json
+          r = json.load(open("data/research/gann_backtest.json"))
+          print(json.dumps({
+              "symbol": r["symbol"], "timeframe": r["timeframe"],
+              "source": r.get("source"), "bars": r["candles_total"],
+              "out_of_sample": r["out_of_sample"],
+              "baseline": r["baseline"], "gann_assisted": r["gann_assisted"],
+              "delta": r["delta"], "evidence_strength": r["evidence_strength"],
+              "costs": r["costs"], "claim_notes": r["claim_notes"],
+          }, indent=2))
+          PY
+      - name: Upload Gann research artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: icc-gann-research
+          path: |
+            data/health/gann.json
+            data/research/gann_shadow.json
+            data/research/gann_backtest.json
+          if-no-files-found: warning
